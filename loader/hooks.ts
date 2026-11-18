@@ -2,7 +2,7 @@ import type { AppAccess, JsxFn, PluginLogger, ReactLike, UiPrimitives } from "..
 import { createBoundary, jsxFromReact } from "./boundary.ts";
 import { createSidebarBrand } from "./brand.ts";
 import { isRecord } from "./payload.ts";
-import { createSettingsShell, type ShellProps } from "./ui/shell.ts";
+import { createSettingsShell, notifySettingsUiReady, type ShellProps } from "./ui/shell.ts";
 
 /** Receives what the core hooks (`bgb-react`, `bgb-client`, `bgb-settings`, `bgb-brand`) hand over from the app. */
 export interface HookRegistry {
@@ -166,7 +166,9 @@ export function createHookRegistry(options: HookRegistryOptions): HookRegistry {
 			try {
 				if (react === undefined || jsx === undefined) return reportOnce("the settings section needs the app's React, which never arrived");
 				if (!isUiPrimitives(next)) return reportOnce("the settings section got incomplete UI primitives");
+				const first = ui === undefined;
 				ui = next;
+				if (first) schedule(() => notifySettingsUiReady());
 				section ??= createBoundary(react, jsx, options.createSection(react, jsx), "BetterGrokBot(settings)", log);
 				return react.createElement(section, { key: "bgb", ui: next });
 			} catch (error) {

@@ -52,7 +52,7 @@ export const settingsHook = definePlugin({
 	id: "bgb-settings",
 	name: "Settings section",
 	description: "Adds a Better Grok Bot tab to Settings.",
-	version: "1.1.0",
+	version: "1.1.1",
 	apiVersion: 1,
 	patches: [
 		{
@@ -72,15 +72,16 @@ export const settingsHook = definePlugin({
 		{
 			id: "nav-label",
 			file: /^assets\/chunk-layout-[\w-]+\.js$/,
-			find: /children:(\i)\._\(e\.label\)/,
-			replace: "children:typeof e.label==`string`?e.label:$1._(e.label)",
+			find: /children:(\i)\._\((\i)\.label\)/,
+			replace: "children:typeof $2.label==`string`?$2.label:$1._($2.label)",
 			expect: 1,
 		},
 		{
+			// 1.1.0 stores the heading as an assignment (`Ne=u._(i.label)`), not `._(r.label)`.
 			id: "header-label",
 			file: /^assets\/chunk-layout-[\w-]+\.js$/,
-			find: /(\i)\._\(r\.label\)/,
-			replace: "typeof r.label==`string`?r.label:$1._(r.label)",
+			find: /(\i)=(\i)\._\((\i)\.label\)/,
+			replace: "$1=typeof $3.label==`string`?$3.label:$2._($3.label)",
 			expect: 1,
 		},
 	],
