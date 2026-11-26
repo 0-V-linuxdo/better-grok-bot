@@ -1,6 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { pluginStatus } from "../test/fakes.ts";
-import { buildPluginRows, buildThemeRows, installConfirmMessage } from "./model.ts";
+import {
+	buildPluginRows,
+	buildThemeRows,
+	emptyCategoryHint,
+	installConfirmMessage,
+	isRecentlyUpdated,
+	pluginMatchesCategory,
+	pluginTags,
+	visibleCategoryTabs,
+} from "./model.ts";
 
 describe("plugin rows", () => {
 	test("a local runtime-failed overrides the agent's active state and shows the local error", () => {
@@ -139,3 +148,33 @@ describe("theme rows and confirmations", () => {
 		expect(message).toContain("This replaces version 1.0.0.");
 	});
 });
+
+test("plugin category tabs follow Void++: always Favorites/Recent/All, tags only when a plugin has them", () => {
+	expect(pluginTags("push-to-talk")).toEqual(["media"]);
+	expect(pluginTags("vpp-no-share-link")).toEqual(["declutter", "privacy"]);
+	expect(pluginTags("unknown-community")).toEqual([]);
+	expect(visibleCategoryTabs(["push-to-talk", "community-one"]).map((tab) => tab.label)).toEqual([
+		"Favorites",
+		"Recent",
+		"All",
+		"Media",
+	]);
+	expect(visibleCategoryTabs(["vpp-cleaner", "vpp-wider-chat", "chat-search"]).map((tab) => tab.id)).toEqual([
+		"favorites",
+		"recent",
+		"all",
+		"chats",
+		"appearance",
+		"declutter",
+	]);
+	expect(pluginMatchesCategory("push-to-talk", "media")).toBe(true);
+	expect(pluginMatchesCategory("push-to-talk", "composer")).toBe(false);
+	expect(pluginMatchesCategory("push-to-talk", "all")).toBe(true);
+	expect(isRecentlyUpdated(undefined)).toBe(false);
+	expect(isRecentlyUpdated(Date.now() - 60_000)).toBe(true);
+	expect(isRecentlyUpdated(Date.now() - 8 * 24 * 60 * 60 * 1000)).toBe(false);
+	expect(emptyCategoryHint("", "favorites")).toBe("No favorites yet. Star a plugin to see it here.");
+	expect(emptyCategoryHint("", "recent")).toBe("No plugins updated in the last 7 days.");
+	expect(emptyCategoryHint("foo", "media")).toBe("No plugins match your search.");
+});
+

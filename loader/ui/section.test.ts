@@ -64,6 +64,30 @@ function otherControls(tree: FakeElement[]): FakeElement[] {
 
 const isDisabled = (element: FakeElement): boolean => element.props.isDisabled === true || element.props.disabled === true;
 
+test("buttons fall back to textStyles.sm when body2 is absent", () => {
+	const smUi: UiPrimitives = { Section: "Section", Row: "Row", Toggle: "Toggle", Select: "Select", Button: "Button", textStyles: { sm: { font: "sm" } } };
+	const clock = new FakeClock();
+	const log = recordingLogger();
+	const store = createLoaderStore(RUNNING_KEY, clock, log);
+	const Section = createBgbSection(createFakeReact(), {
+		store,
+		request: async () => {
+			throw new Error("not under test");
+		},
+		refreshStatus: async () => {},
+		manifest: manifestWith([pluginStatus({ id: "push-to-talk", name: "Push to talk" })], { buildKey: RUNNING_KEY }),
+		localStatus: () => [],
+		settingsFor: (id, fields) => createSettings(id, fields, memoryStorage()),
+		reload: () => {},
+		confirm: () => true,
+		log,
+	});
+	const tree = elements(Section({ ui: smUi, tab: "bgb" }));
+	const buttons = tree.filter((element) => element.type === "Button");
+	expect(buttons.length).toBeGreaterThan(0);
+	expect(buttons.every((element) => (element.props.style as { font?: string } | undefined)?.font === "sm")).toBe(true);
+});
+
 function agentStatus(): AgentStatus {
 	return {
 		bgbVersion: "0.1.0",
@@ -163,7 +187,12 @@ describe("settings section", () => {
 		expect(tree.some((element) => String(element.props?.className ?? "").includes("uspp-sticky"))).toBe(true);
 		expect(tree.some((element) => String(element.props?.className ?? "").includes("uspp-grid"))).toBe(true);
 		expect(tree.some((element) => String(element.props?.className ?? "").includes("uspp-select"))).toBe(true);
-		expect(tree.filter((element) => element.props?.role === "tab").map((element) => element.props.children)).toEqual(["Favorites", "All"]);
+		expect(tree.filter((element) => element.props?.role === "tab").map((element) => element.props.children)).toEqual([
+			"Favorites",
+			"Recent",
+			"All",
+			"Media",
+		]);
 		const cards = tree.filter((element) => element.props?.["data-bgb-plugin"] != null);
 		expect(cards.map((card) => card.props["data-bgb-plugin"])).toEqual(["push-to-talk", "community-one"]);
 		expect(cards.every((card) => card.type === "div" && String(card.props.className).includes("uspp-card"))).toBe(true);

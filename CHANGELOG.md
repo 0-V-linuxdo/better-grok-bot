@@ -6,6 +6,8 @@ All notable changes to Better Grok Bot are documented here.
 
 ### Fixed
 
+- Settings **1.1.2**: capture Button via `style:<ident>.sm` when General no longer uses `body2` (Grok Bot 1.3.0). BGB's own buttons use `textStyles.body2 ?? textStyles.sm`.
+- Settings → Plugins: Favorites/All used Userscript++ chips; they now match Void++ PluginsTab underline tabs, with the full Void++ set (Favorites, Recent, All, plus Composer/Messages/Chats/Media/Navigation/Notifications/Appearance/Declutter/Privacy/Developer when a listed plugin has that tag). Plugins, Themes, and Better Grok Bot panes use the official settings `ui-scroll-area` overlay thumb (`--scrollbar-size: 6px`, `--ui-scrollbar-gutter: 0px`) instead of a native overflow scroller, and no longer force a narrower settings dialog (`100vw - 40px`). The Plugins category tab row scrolls horizontally when the labels overflow, instead of wrapping to a second line.
 - Settings shell first-paints a tab requested via `sessionStorage` `bgb:open-settings-tab`. If that pane cannot render yet (Settings primitives not captured), it keeps native General mounted so capture can run, then swaps once `renderPane` returns. The request sticks across remounts for 2.5s and is not cleared by re-selecting the same tab.
 - Settings **1.1.1**: `header-label` retargeted for Grok Bot 1.1.0 (`Ne=u._(i.label)` instead of `._(r.label)`). Nav labels capture the minified object ident instead of hardcoding `e`.
 - After a Grok Bot app update, the stale-build guard (`window.stop()` in `<head>`) left a blank window for the length of the renderer rebuild (about a minute on 1.0.3). It now paints an “Updating the interface for Grok Bot …” splash, including creating `body` when the parser never reaches it.

@@ -1,8 +1,15 @@
 /**
  * Plugin cards match Void++ `BaseCard` / `PluginCard` (icon chip, 2-line desc,
- * author footer, blue switch). Toolbar/grid tokens stay Userscript++.
- * Scroll/padding match native General — do not put overflow on
- * `.sand-settings-panel__body` or a 15px classic scrollbar eats width.
+ * author footer, blue switch). Favorites/All tabs match Void++ `PluginsTab`
+ * (underline on a hairline track). Category tabs follow Void++ PluginsTab
+ * (Favorites, Recent, All, then tagged groups). Search/filter/grid tokens stay Userscript++.
+ * Scroll/padding stay on the inner pane — do not put overflow on
+ * `.sand-settings-panel__body`. Panes use the official settings scrollbar:
+ * an overlay `ui-scroll-area`-style thumb (`--scrollbar-size: 6px`,
+ * `--ui-scrollbar-gutter: 0px`), not a native/CSS overflow scroller.
+ * Do not override the settings dialog width; official panes use
+ * `min(900px, 100vw - 32px)`. The Plugins category tab row scrolls
+ * horizontally when the labels overflow, instead of wrapping.
  */
 import type { UiPrimitives } from "../../sdk/index.ts";
 import type { H } from "./h.ts";
@@ -31,11 +38,6 @@ export const CARDS_CSS = `
 	background: color-mix(in srgb, currentColor 16%, transparent);
 	pointer-events: none;
 }
-.ui-dialog:has(.bgb-settings-scroll),
-[role="dialog"]:has(.bgb-settings-scroll) {
-	width: min(1060px, calc(100vw - 40px)) !important;
-	max-width: min(1060px, calc(100vw - 40px)) !important;
-}
 .bgb-settings-scroll {
 	flex: 1 1 auto;
 	min-height: 0;
@@ -59,12 +61,6 @@ export const CARDS_CSS = `
 	font-size: 14px;
 	font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
 }
-.bgb-settings-scroll:not(:has(> .uspp-sticky)) {
-	overflow-y: auto;
-	scrollbar-width: none;
-}
-.bgb-settings-scroll::-webkit-scrollbar,
-.bgb-settings-pane::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .uspp-sticky {
 	flex: 0 0 auto;
 	display: flex;
@@ -72,15 +68,74 @@ export const CARDS_CSS = `
 	gap: 16px;
 	padding: 22px 32px 0;
 	background: transparent;
+	min-width: 0;
 }
-.uspp-sticky-inner { display: flex; flex-direction: column; gap: 16px; }
+.uspp-sticky-inner { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .bgb-settings-scroll:has(> .uspp-sticky) .bgb-settings-pane {
+	padding-top: 16px;
+}
+.bgb-ui-scroll-area {
+	--scrollbar-size: 6px;
+	--scrollbar-inset: 1px;
+	--scrollbar-thumb-top-offset: 6px;
+	--ui-scrollbar-gutter: 0px;
+	position: relative;
 	flex: 1 1 auto;
 	min-height: 0;
+	display: grid;
+	grid-template: 1fr / 1fr;
+	overflow: hidden;
+}
+.bgb-ui-scroll-area__viewport {
+	grid-area: 1 / 1;
+	min-height: 0;
+	max-height: 100%;
 	overflow-x: hidden;
 	overflow-y: auto;
 	scrollbar-width: none;
-	padding-top: 16px;
+	-ms-overflow-style: none;
+	overscroll-behavior-y: contain;
+}
+.bgb-ui-scroll-area__viewport::-webkit-scrollbar {
+	display: none;
+}
+.bgb-ui-scroll-area__scrollbar {
+	grid-area: 1 / 1;
+	position: absolute;
+	z-index: 10;
+	top: var(--scrollbar-inset);
+	inset-inline-end: var(--scrollbar-inset);
+	bottom: calc(var(--scrollbar-inset) + 4px);
+	inset-inline-start: auto;
+	width: var(--scrollbar-size);
+	pointer-events: auto;
+	display: var(--ui-scrollbar-display, block);
+}
+.bgb-ui-scroll-area__scrollbar:not([data-scrollable="true"]) {
+	visibility: hidden;
+	pointer-events: none;
+}
+.bgb-ui-scroll-area__thumb {
+	position: absolute;
+	top: 0;
+	inset-inline-end: 0;
+	bottom: auto;
+	inset-inline-start: 0;
+	width: var(--scrollbar-size);
+	min-height: var(--cursor-spacing-5, 20px);
+	border-radius: 999px;
+	background-color: var(--cursor-stroke-tertiary, rgb(31, 31, 31));
+	opacity: 1;
+	pointer-events: auto;
+	transform: translate(0, 0);
+	transition-property: background-color, opacity;
+}
+.bgb-ui-scroll-area__thumb:hover {
+	background-color: var(--ui-scroll-area-thumb-hover-color, var(--cursor-stroke-secondary, rgb(39, 39, 39)));
+}
+.bgb-ui-scroll-area__thumb:active,
+.bgb-ui-scroll-area__thumb.ui-scroll-area__thumb--active {
+	background-color: var(--cursor-stroke-secondary, rgb(39, 39, 39));
 }
 .bgb-settings-pane {
 	box-sizing: border-box;
@@ -151,10 +206,41 @@ export const CARDS_CSS = `
 	appearance: none;
 	-webkit-appearance: none;
 }
-.uspp-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-.uspp-chip { height: 30px; padding: 0 12px; border-radius: 9999px; border: 1px solid var(--uspp-border-l1); background: transparent; color: var(--uspp-fg-secondary); font: inherit; font-size: 13px; cursor: pointer; }
+.uspp-tabs {
+	min-width: 0;
+	border-bottom: 1px solid var(--uspp-border-l1);
+}
+.uspp-tabs-scroll {
+	display: flex; flex-wrap: nowrap; align-items: stretch; gap: 2px;
+	min-width: 0;
+	overflow-x: auto;
+	overflow-y: hidden;
+	scrollbar-width: none;
+	-ms-overflow-style: none;
+	padding-bottom: 1px;
+	overscroll-behavior-x: contain;
+}
+.uspp-tabs-scroll::-webkit-scrollbar {
+	display: none;
+	height: 0;
+}
+.uspp-chip {
+	position: relative; display: inline-flex; align-items: center; justify-content: center;
+	box-sizing: border-box; flex: 0 0 auto; height: 28px; padding: 0 10px; margin: 0;
+	border: none; border-radius: 8px; background: transparent;
+	color: var(--uspp-fg-secondary); box-shadow: none;
+	font: inherit; font-size: 13px; font-weight: 500; line-height: 20px; cursor: pointer;
+	white-space: nowrap;
+}
 .uspp-chip:hover { background: var(--uspp-button-ghost-hover); }
-.uspp-chip[aria-selected="true"] { background: var(--uspp-fg-primary); color: var(--uspp-surface-base); border-color: transparent; }
+.uspp-chip[aria-selected="true"] {
+	background: transparent; color: var(--uspp-fg-primary); border: none; box-shadow: none;
+}
+.uspp-chip[aria-selected="true"]:hover { background: var(--uspp-button-ghost-hover); }
+.uspp-chip[aria-selected="true"]::after {
+	content: ""; position: absolute; inset-inline: 0.5rem; bottom: -1px;
+	height: 2px; border-radius: 1px; background: var(--uspp-fg-primary); pointer-events: none;
+}
 .uspp-btn-danger { background: var(--uspp-fg-danger); color: #fff; border-color: transparent; }
 .uspp-btn-danger:hover:not(:disabled) { background: var(--uspp-fg-danger); opacity: .88; }
 .uspp-muted { color: var(--uspp-fg-secondary); }
@@ -185,6 +271,25 @@ dialog.uspp-modal::backdrop { background: rgb(0 0 0 / 0.5); }
 .uspp-modal-close { position: absolute; top: 14px; right: 14px; }
 `;
 
+const overlayScrollbarObservers = new WeakMap<Document, MutationObserver>();
+
+function watchOverlayScrollbars(doc: Document): void {
+	const bindAll = (): void => {
+		for (const el of doc.querySelectorAll<HTMLElement>(".bgb-ui-scroll-area")) {
+			attachOverlayScrollbar(el);
+		}
+		for (const el of doc.querySelectorAll<HTMLElement>(".uspp-tabs-scroll")) {
+			attachTabRowScroll(el);
+		}
+	};
+	if (!overlayScrollbarObservers.has(doc)) {
+		const obs = new MutationObserver(bindAll);
+		obs.observe(doc.body ?? doc.documentElement, { childList: true, subtree: true });
+		overlayScrollbarObservers.set(doc, obs);
+	}
+	bindAll();
+}
+
 export function injectCardsCss(doc: Document | undefined): void {
 	if (doc === undefined) return;
 	let style = doc.querySelector<HTMLStyleElement>(`style[data-bgb-style="${CARDS_STYLE_ID}"]`);
@@ -194,6 +299,7 @@ export function injectCardsCss(doc: Document | undefined): void {
 		(doc.head ?? doc.documentElement).append(style);
 	}
 	style.textContent = CARDS_CSS;
+	watchOverlayScrollbars(doc);
 }
 
 export function pluginAuthorsLine(plugin: PluginRowModel, fallback = ""): string {
@@ -219,12 +325,175 @@ export function filterPlugins(
 	return matched;
 }
 
+const overlayScrollbarCleanups = new WeakMap<HTMLElement, () => void>();
+
+/** Keep a custom overlay thumb in sync with a hidden native viewport, matching official `ui-scroll-area`. */
+export function attachOverlayScrollbar(area: HTMLElement): () => void {
+	const existing = overlayScrollbarCleanups.get(area);
+	if (existing !== undefined) return existing;
+	const viewport = area.querySelector<HTMLElement>(":scope > .bgb-ui-scroll-area__viewport");
+	const scrollbar = area.querySelector<HTMLElement>(":scope > .bgb-ui-scroll-area__scrollbar");
+	const thumb = scrollbar?.querySelector<HTMLElement>(":scope > .bgb-ui-scroll-area__thumb");
+	if (!viewport || !scrollbar || !thumb) return () => {};
+
+	const thumbInsetStart = (): number => {
+		const raw = getComputedStyle(scrollbar).getPropertyValue("--scrollbar-thumb-top-offset");
+		const value = Number.parseFloat(raw);
+		return Number.isFinite(value) ? Math.max(0, value) : 0;
+	};
+
+	const minThumbSize = (): number => {
+		const raw = getComputedStyle(thumb).minHeight;
+		const value = Number.parseFloat(raw);
+		return Number.isFinite(value) ? Math.max(0, value) : 20;
+	};
+
+	const sync = (): void => {
+		const { scrollTop, scrollHeight, clientHeight } = viewport;
+		const scrollable = scrollHeight > clientHeight + 1;
+		scrollbar.dataset.scrollable = scrollable ? "true" : "false";
+		if (!scrollable) return;
+		const inset = thumbInsetStart();
+		// The official bar is `display:none` until scrollable; measuring clientHeight
+		// in that state is 0, so fall back to the viewport minus the 1px+4px insets.
+		const measured = scrollbar.clientHeight;
+		const trackSize = Math.max(0, (measured > 0 ? measured : clientHeight - inset - 4) - inset);
+		const thumbSize = Math.min(trackSize, Math.max(minThumbSize(), (clientHeight / scrollHeight) * trackSize));
+		const maxScroll = scrollHeight - clientHeight;
+		const maxPos = Math.max(0, trackSize - thumbSize);
+		const pos = maxScroll <= 0 ? 0 : (scrollTop / maxScroll) * maxPos;
+		thumb.style.height = `${thumbSize}px`;
+		thumb.style.transform = `translateY(${pos + inset}px)`;
+	};
+
+	const onScroll = (): void => {
+		sync();
+	};
+
+	const onThumbDown = (event: PointerEvent): void => {
+		if (event.button !== 0) return;
+		event.preventDefault();
+		const startY = event.clientY;
+		const startTop = viewport.scrollTop;
+		const inset = thumbInsetStart();
+		const trackSize = Math.max(0, scrollbar.clientHeight - inset);
+		const thumbSize = thumb.offsetHeight;
+		const maxScroll = Math.max(1, viewport.scrollHeight - viewport.clientHeight);
+		const maxPos = Math.max(1, trackSize - thumbSize);
+		const pointerId = event.pointerId;
+		thumb.setPointerCapture(pointerId);
+		thumb.classList.add("ui-scroll-area__thumb--active");
+		const onMove = (move: PointerEvent): void => {
+			const delta = move.clientY - startY;
+			viewport.scrollTop = startTop + (delta / maxPos) * maxScroll;
+		};
+		const onUp = (): void => {
+			thumb.classList.remove("ui-scroll-area__thumb--active");
+			try {
+				thumb.releasePointerCapture(pointerId);
+			} catch {
+				/* already released */
+			}
+			thumb.removeEventListener("pointermove", onMove);
+			thumb.removeEventListener("pointerup", onUp);
+			thumb.removeEventListener("pointercancel", onUp);
+		};
+		thumb.addEventListener("pointermove", onMove);
+		thumb.addEventListener("pointerup", onUp);
+		thumb.addEventListener("pointercancel", onUp);
+	};
+
+	const onTrackDown = (event: PointerEvent): void => {
+		if (event.button !== 0 || event.target === thumb) return;
+		const rect = scrollbar.getBoundingClientRect();
+		const inset = thumbInsetStart();
+		const trackSize = Math.max(1, scrollbar.clientHeight - inset);
+		const offset = event.clientY - rect.top - inset;
+		const maxScroll = Math.max(0, viewport.scrollHeight - viewport.clientHeight);
+		viewport.scrollTop = (offset / trackSize) * maxScroll;
+	};
+
+	viewport.addEventListener("scroll", onScroll, { passive: true });
+	thumb.addEventListener("pointerdown", onThumbDown);
+	scrollbar.addEventListener("pointerdown", onTrackDown);
+	const ro = typeof ResizeObserver === "function" ? new ResizeObserver(() => sync()) : null;
+	ro?.observe(viewport);
+	ro?.observe(scrollbar);
+	if (viewport.firstElementChild) ro?.observe(viewport.firstElementChild);
+	sync();
+	requestAnimationFrame(sync);
+
+	const stop = (): void => {
+		viewport.removeEventListener("scroll", onScroll);
+		thumb.removeEventListener("pointerdown", onThumbDown);
+		scrollbar.removeEventListener("pointerdown", onTrackDown);
+		ro?.disconnect();
+		if (overlayScrollbarCleanups.get(area) === stop) overlayScrollbarCleanups.delete(area);
+	};
+	overlayScrollbarCleanups.set(area, stop);
+	return stop;
+}
+
+export function bindOverlayScrollbarRef(el: HTMLElement | null): void {
+	if (el === null) return;
+	attachOverlayScrollbar(el);
+}
+
+const tabRowScrollCleanups = new WeakMap<HTMLElement, () => void>();
+
+/** Map vertical wheel/trackpad to horizontal scroll when the Plugins tab row overflows. */
+export function attachTabRowScroll(row: HTMLElement): () => void {
+	const existing = tabRowScrollCleanups.get(row);
+	if (existing !== undefined) return existing;
+	const onWheel = (event: WheelEvent): void => {
+		if (row.scrollWidth <= row.clientWidth + 1) return;
+		if (Math.abs(event.deltaX) >= Math.abs(event.deltaY) && event.deltaX !== 0) return;
+		if (event.deltaY === 0) return;
+		const max = row.scrollWidth - row.clientWidth;
+		const next = Math.max(0, Math.min(max, row.scrollLeft + event.deltaY));
+		if (next === row.scrollLeft) return;
+		event.preventDefault();
+		row.scrollLeft = next;
+	};
+	row.addEventListener("wheel", onWheel, { passive: false });
+	const stop = (): void => {
+		row.removeEventListener("wheel", onWheel);
+		if (tabRowScrollCleanups.get(row) === stop) tabRowScrollCleanups.delete(row);
+	};
+	tabRowScrollCleanups.set(row, stop);
+	return stop;
+}
+
+export function bindTabRowScrollRef(el: HTMLElement | null): void {
+	if (el === null) return;
+	attachTabRowScroll(el);
+}
+
 export function wrapSettingsPane(h: H, child: unknown, sticky?: unknown): unknown {
 	return h(
 		"div",
 		{ className: "bgb-settings-scroll", "data-bgb-plugins": "" },
 		sticky !== undefined && h("div", { className: "uspp-sticky" }, sticky),
-		h("div", { className: "bgb-settings-pane" }, child),
+		h(
+			"div",
+			{ className: "bgb-ui-scroll-area", ref: bindOverlayScrollbarRef },
+			h(
+				"div",
+				{ className: "bgb-ui-scroll-area__viewport", "data-native-scrollbar": "none" },
+				h("div", { className: "bgb-settings-pane" }, child),
+			),
+			h(
+				"div",
+				{
+					className: "bgb-ui-scroll-area__scrollbar",
+					"data-orientation": "vertical",
+					"data-scrollable": "false",
+					role: "presentation",
+					"aria-hidden": "true",
+				},
+				h("div", { className: "bgb-ui-scroll-area__thumb", "data-orientation": "vertical" }),
+			),
+		),
 	);
 }
 
@@ -594,7 +863,12 @@ export function renderPluginModal(h: H, plugin: PluginRowModel, handlers: Plugin
 	);
 }
 
-export function renderPluginGrid(h: H, plugins: readonly PluginRowModel[], handlers: PluginCardHandlers): unknown {
-	if (plugins.length === 0) return h("div", { className: "uspp-empty" }, "No plugins match your search.");
+export function renderPluginGrid(
+	h: H,
+	plugins: readonly PluginRowModel[],
+	handlers: PluginCardHandlers,
+	emptyHint = "No plugins match your search.",
+): unknown {
+	if (plugins.length === 0) return h("div", { className: "uspp-empty" }, emptyHint);
 	return h("div", { className: "uspp-grid" }, ...plugins.map((plugin) => renderPluginCard(h, plugin, handlers)));
 }

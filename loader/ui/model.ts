@@ -176,3 +176,98 @@ export const INPUT_STYLE: Readonly<Record<string, string | number>> = Object.fre
 	padding: "4px 8px",
 	width: "12em",
 });
+
+/** Void++ plugin category tabs (Favorites / Recent / All, then tagged groups). */
+export const PLUGIN_TAGS = [
+	"composer",
+	"messages",
+	"chats",
+	"media",
+	"navigation",
+	"notifications",
+	"appearance",
+	"declutter",
+	"privacy",
+	"developer",
+] as const;
+export type PluginTag = (typeof PLUGIN_TAGS)[number];
+export type PluginCategory = "favorites" | "recent" | "all" | PluginTag;
+
+export const PLUGIN_CATEGORY_TABS: readonly { id: PluginCategory; label: string }[] = [
+	{ id: "favorites", label: "Favorites" },
+	{ id: "recent", label: "Recent" },
+	{ id: "all", label: "All" },
+	{ id: "composer", label: "Composer" },
+	{ id: "messages", label: "Messages" },
+	{ id: "chats", label: "Chats" },
+	{ id: "media", label: "Media" },
+	{ id: "navigation", label: "Navigation" },
+	{ id: "notifications", label: "Notifications" },
+	{ id: "appearance", label: "Appearance" },
+	{ id: "declutter", label: "Declutter" },
+	{ id: "privacy", label: "Privacy" },
+	{ id: "developer", label: "Developer" },
+];
+
+const RECENT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Tags from Void++'s plugin list, plus bundled BGB counterparts. Unknown ids stay untagged. */
+const PLUGIN_ID_TAGS: Readonly<Record<string, readonly PluginTag[]>> = {
+	"bot-instructions": ["chats"],
+	"chat-search": ["chats"],
+	"connect-apps": ["composer"],
+	"output-device": ["media"],
+	"push-to-talk": ["media"],
+	"sidebar-collapse": ["navigation"],
+	"sidebar-folders": ["navigation"],
+	"startup": ["navigation"],
+	"voice-dock": ["media"],
+	"voice-keepalive": ["media"],
+	"voice-mcp": ["media", "developer"],
+	"weekly-usage": ["composer"],
+	"vpp-auto-collapse": ["messages"],
+	"vpp-better-links": ["messages"],
+	"vpp-cleaner": ["declutter"],
+	"vpp-complete-toast": ["notifications"],
+	"vpp-composer-opacity": ["composer", "appearance"],
+	"vpp-export-chat": ["chats"],
+	"vpp-input-history": ["composer"],
+	"vpp-message-timestamps": ["messages"],
+	"vpp-no-dictation": ["declutter"],
+	"vpp-no-share-link": ["declutter", "privacy"],
+	"vpp-no-sidebar-identity": ["privacy"],
+	"vpp-response-notification": ["notifications"],
+	"vpp-settings-flyout": ["navigation"],
+	"vpp-streamer-mode": ["privacy"],
+	"vpp-user-quotes": ["messages"],
+	"vpp-wider-chat": ["appearance"],
+};
+
+export function pluginTags(id: string): readonly PluginTag[] {
+	return PLUGIN_ID_TAGS[id] ?? [];
+}
+
+export function isRecentlyUpdated(updatedAt: number | undefined, now = Date.now()): boolean {
+	return updatedAt !== undefined && now - updatedAt < RECENT_TTL_MS;
+}
+
+export function pluginMatchesCategory(id: string, category: PluginCategory, updatedAt?: number): boolean {
+	if (category === "all" || category === "favorites") return true;
+	if (category === "recent") return isRecentlyUpdated(updatedAt);
+	return pluginTags(id).includes(category);
+}
+
+export function visibleCategoryTabs(pluginIds: readonly string[]): { id: PluginCategory; label: string }[] {
+	return PLUGIN_CATEGORY_TABS.filter((tab) => {
+		if (tab.id === "favorites" || tab.id === "all" || tab.id === "recent") return true;
+		return pluginIds.some((id) => pluginTags(id).includes(tab.id as PluginTag));
+	});
+}
+
+export function emptyCategoryHint(query: string, category: PluginCategory): string {
+	if (query.trim() !== "") return "No plugins match your search.";
+	if (category === "favorites") return "No favorites yet. Star a plugin to see it here.";
+	if (category === "recent") return "No plugins updated in the last 7 days.";
+	return "No plugins match your search.";
+}
+

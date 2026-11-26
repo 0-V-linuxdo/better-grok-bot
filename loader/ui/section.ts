@@ -16,6 +16,7 @@ import { jsxFromReact } from "../boundary.ts";
 import type { LoaderStore } from "../store.ts";
 import { createH } from "./h.ts";
 import {
+	bindTabRowScrollRef,
 	filterPlugins,
 	injectCardsCss,
 	renderPluginGrid,
@@ -28,10 +29,14 @@ import {
 	buildPluginRows,
 	buildThemeRows,
 	consentConfirmMessage,
+	emptyCategoryHint,
 	INPUT_STYLE,
 	installConfirmMessage,
+	pluginMatchesCategory,
 	showReloadButton,
 	statusDescription,
+	visibleCategoryTabs,
+	type PluginCategory,
 	type PluginRowModel,
 } from "./model.ts";
 
@@ -146,8 +151,10 @@ export function createBgbSection(React: ReactLike, deps: SectionDeps): (props: S
 			size: "md",
 		});
 
+	const buttonStyle = (ui: UiPrimitives): unknown => ui.textStyles.body2 ?? ui.textStyles.sm;
+
 	const button = (ui: UiPrimitives, key: string, label: string, disabled: boolean, onClick: () => void): unknown =>
-		h(ui.Button, { key, disabled, onClick, size: "md", style: ui.textStyles.body2, type: "button", variant: "secondary" }, label);
+		h(ui.Button, { key, disabled, onClick, size: "md", style: buttonStyle(ui), type: "button", variant: "secondary" }, label);
 
 	const group = (...children: unknown[]): unknown =>
 		h("div", { style: { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" } }, ...children);
@@ -299,7 +306,7 @@ export function createBgbSection(React: ReactLike, deps: SectionDeps): (props: S
 		const snapshot = React.useSyncExternalStore(store.subscribe, store.getSnapshot);
 		const [openKey, setOpenKey] = React.useState<string | null>(null);
 		const [query, setQuery] = React.useState("");
-		const [cat, setCat] = React.useState<"favorites" | "all">("all");
+		const [cat, setCat] = React.useState<PluginCategory>("all");
 		const [filter, setFilter] = React.useState<"all" | "enabled" | "disabled">("all");
 		const [starred, setStarred] = React.useState<string[]>(() => readIdList("bgb:starred-plugins"));
 		const [pinned, setPinned] = React.useState<string[]>(() => readIdList("bgb:pinned-plugins"));
@@ -350,7 +357,7 @@ export function createBgbSection(React: ReactLike, deps: SectionDeps): (props: S
 				Toggle: ui.Toggle,
 				Select: ui.Select,
 				Button: ui.Button,
-				buttonTextStyle: ui.textStyles.body2,
+				buttonTextStyle: buttonStyle(ui),
 			});
 			return Extra != null && h(Extra, { key: `extra:${plugin.id}` });
 		};
@@ -400,9 +407,15 @@ export function createBgbSection(React: ReactLike, deps: SectionDeps): (props: S
 			},
 		};
 		const open = plugins.find((plugin) => plugin.key === openKey);
+		const categoryTabs = visibleCategoryTabs(plugins.map((plugin) => plugin.id));
+		const categoryTabIds = categoryTabs.map((tab) => tab.id).join(",");
+		React.useEffect(() => {
+			if (!categoryTabIds.split(",").includes(cat)) setCat("all");
+		}, [cat, categoryTabIds]);
 		let visible = filterPlugins(plugins, query, filter);
 		if (cat === "favorites") visible = visible.filter((plugin) => starred.includes(plugin.id));
-		if (cat === "all" || cat === "favorites") {
+		else if (cat !== "all") visible = visible.filter((plugin) => pluginMatchesCategory(plugin.id, cat));
+		if (cat !== "recent") {
 			const pinnedVisible = pinned.map((id) => visible.find((plugin) => plugin.id === id)).filter((plugin): plugin is PluginRowModel => plugin !== undefined);
 			const rest = visible.filter((plugin) => !pinned.includes(plugin.id));
 			visible = [...pinnedVisible, ...rest];
@@ -410,7 +423,7 @@ export function createBgbSection(React: ReactLike, deps: SectionDeps): (props: S
 		const pluginPane = h(
 			"div",
 			{ className: "uspp-page", "data-uspp-page": "plugins" },
-			renderPluginGrid(h, visible, cardHandlers),
+			renderPluginGrid(h, visible, cardHandlers, emptyCategoryHint(query, cat)),
 			open !== undefined &&
 				renderPluginModal(h, open, {
 					ui,
@@ -434,24 +447,23 @@ export function createBgbSection(React: ReactLike, deps: SectionDeps): (props: S
 			{ className: "uspp-sticky-inner" },
 			h(
 				"div",
-				{ className: "uspp-tabs", role: "tablist" },
-				...(
-					[
-						["favorites", "Favorites"],
-						["all", "All"],
-					] as const
-				).map(([id, label]) =>
-					h(
-						"button",
-						{
-							key: id,
-							type: "button",
-							role: "tab",
-							className: "uspp-chip",
-							"aria-selected": String(cat === id),
-							onClick: () => setCat(id),
-						},
-						label,
+				{ className: "uspp-tabs" },
+				h(
+					"div",
+					{ className: "uspp-tabs-scroll", role: "tablist", ref: bindTabRowScrollRef },
+					...categoryTabs.map((tab) =>
+						h(
+							"button",
+							{
+								key: tab.id,
+								type: "button",
+								role: "tab",
+								className: "uspp-chip",
+								"aria-selected": String(cat === tab.id),
+								onClick: () => setCat(tab.id),
+							},
+							tab.label,
+						),
 					),
 				),
 			),
