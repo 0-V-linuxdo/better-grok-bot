@@ -320,18 +320,37 @@ test("a new bridgePort rebuilds, sends bridge.moving before closing, then applie
 	expect(existsSync(ctx.paths.agentRecord)).toBe(false);
 }, TIMEOUT);
 
-test("macOS: the agent re-exports the hook at start unless something else owns the variable", async () => {
+test("macOS: the agent clears a leftover session hook at start and never setenv's", async () => {
+	const url = "file:///x/current/renderer/index.html?bgb";
 	await mutateState(ctx.paths, (draft) => {
-		draft.hook = { kind: "launchctl", value: "file:///x/current/renderer/index.html?bgb" };
+		draft.hook = { kind: "wrapper-app", value: url, path: "/tmp/Better Grok Bot.app" };
 	});
 	commands.length = 0;
 	const { running } = await startAgent(fakeOps());
-	expect(commands.slice(0, 2)).toEqual([
-		["launchctl", "getenv", "VITE_DEV_SERVER_URL"],
-		["launchctl", "setenv", "VITE_DEV_SERVER_URL", "file:///x/current/renderer/index.html?bgb"],
-	]);
+	expect(commands[0]).toEqual(["launchctl", "getenv", "VITE_DEV_SERVER_URL"]);
+	expect(commands.some((argv) => argv[1] === "setenv")).toBe(false);
 	await shutdownAgent();
 	expect(await running).toBe(0);
+
+	let session = url;
+	const ownedRun: CommandRunner = async (argv) => {
+		commands.push([...argv]);
+		if (argv[0] === "launchctl" && argv[1] === "getenv") return { code: 0, stdout: `${session}\n`, stderr: "" };
+		if (argv[0] === "launchctl" && argv[1] === "unsetenv") {
+			session = "";
+			return { code: 0, stdout: "", stderr: "" };
+		}
+		return { code: 0, stdout: "", stderr: "" };
+	};
+	commands.length = 0;
+	const again = await startAgent(fakeOps(), { run: ownedRun });
+	expect(commands.slice(0, 2)).toEqual([
+		["launchctl", "getenv", "VITE_DEV_SERVER_URL"],
+		["launchctl", "unsetenv", "VITE_DEV_SERVER_URL"],
+	]);
+	expect(session).toBe("");
+	await shutdownAgent();
+	expect(await again.running).toBe(0);
 }, TIMEOUT);
 
 test("a second agent exits 0 while one runs; a busy port exits 1 and releases the record", async () => {

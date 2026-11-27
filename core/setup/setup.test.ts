@@ -220,7 +220,7 @@ test("Grok Bot missing fails preflight with the install hint", async () => {
 test("--no-hook removes an existing Better Grok Bot hook", async () => {
 	const ctx = await context();
 	await installOldBinary(ctx);
-	const record: HookRecord = { kind: "launchctl", value: rendererUrl(ctx.paths) };
+	const record: HookRecord = { kind: "wrapper-app", value: rendererUrl(ctx.paths), path: "/tmp/Better Grok Bot.app" };
 	await mutateState(ctx.paths, (state) => {
 		state.hook = record;
 	});
@@ -238,7 +238,7 @@ test("--no-hook removes an existing Better Grok Bot hook", async () => {
 test("a successful setup installs everything, records the hook and restarts a running Grok Bot", async () => {
 	const ctx = await context({
 		findRunningApp: async () => ({ pid: 4242 }),
-		hookInstall: async (hookUrl) => ({ kind: "launchctl", value: hookUrl }),
+		hookInstall: async (hookUrl) => ({ kind: "wrapper-app", value: hookUrl, path: "/tmp/Better Grok Bot.app" }),
 	});
 	const appArg = path.join(root, "Grok Bot.app");
 
@@ -264,7 +264,7 @@ test("a successful setup installs everything, records the hook and restarts a ru
 	expect(calls[0]?.args).toEqual([appArg]);
 	const url = rendererUrl(ctx.paths);
 	expect(calls.find((call) => call.name === "launchApp")?.args).toEqual([APP, { VITE_DEV_SERVER_URL: url }, []]);
-	expect((await readState(ctx.paths)).hook).toEqual({ kind: "launchctl", value: url });
+	expect((await readState(ctx.paths)).hook).toEqual({ kind: "wrapper-app", value: url, path: "/tmp/Better Grok Bot.app" });
 	expect((await readConfig(ctx.paths)).appPath).toBe(appArg);
 	if (!isWindows) expect(await readlink(path.join(host.home, ".local", "bin", "bgb"))).toBe(path.join(ctx.paths.bin, "bgb"));
 	expect(host.out).toContain("  ✗ startup (startup) patch-failed: anchor missed");

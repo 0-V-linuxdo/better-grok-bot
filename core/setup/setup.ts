@@ -207,6 +207,11 @@ export async function runSetup(ctx: CoreContext, opts: SetupOptions, overrides: 
 			await mutateState(paths, (state) => {
 				state.hook = record;
 			});
+			if (platform.id === "darwin") {
+				notes.push(
+					"macOS: only Grok Bot gets the renderer URL (Better Grok Bot.app in ~/Applications, or `bgb restart`). Other Electron apps no longer inherit it.",
+				);
+			}
 		} else if (previous !== null) {
 			if ((await platform.hookRemove(previous)) === "removed") {
 				undos.push({

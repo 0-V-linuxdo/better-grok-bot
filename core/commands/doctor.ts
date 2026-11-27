@@ -97,9 +97,20 @@ export async function runDoctor(env: CommandEnv, argv: readonly string[]): Promi
 	if (hook.state === "active") report("ok", "Grok Bot launches load Better Grok Bot (hook active)");
 	else if (hook.state === "conflict") {
 		report("fail", `${RENDERER_URL_ENV} is set to ${hook.value} by something else`, "remove it, then run: bgb setup");
-	} else if (state.hook && platform.id === "darwin") {
-		report("fail", `${RENDERER_URL_ENV} is not exported (launchd forgets it at reboot until the hook LaunchAgent runs)`, "run: bgb start, then bgb restart");
 	} else report("fail", "the Grok Bot hook is not installed", "run: bgb setup");
+
+	if (platform.id === "darwin") {
+		const { sessionHookValue } = await import("../platform/darwin.ts");
+		const { runCommand } = await import("../platform/common.ts");
+		const leaked = await sessionHookValue(runCommand);
+		if (leaked) {
+			report(
+				"fail",
+				`launchctl still exports ${RENDERER_URL_ENV}; other Electron apps inherit it`,
+				"run: bgb setup",
+			);
+		}
+	}
 
 	const record = await readLiveAgent(paths);
 	const health: AgentHealth | null = record ? await fetchHealth(record.port) : null;
@@ -175,14 +186,16 @@ export async function runDoctor(env: CommandEnv, argv: readonly string[]): Promi
 		}
 	}
 
-	for (const asarPath of await otherAppAsars(ctx)) {
-		if (app && path.resolve(asarPath) === path.resolve(app.asarPath)) continue;
-		try {
-			if (await readsRendererVariable(asarPath)) {
-				report("warn", `${asarPath} also reads ${RENDERER_URL_ENV}; that app would try to load Grok Bot's patched renderer`);
+	if (platform.id !== "darwin") {
+		for (const asarPath of await otherAppAsars(ctx)) {
+			if (app && path.resolve(asarPath) === path.resolve(app.asarPath)) continue;
+			try {
+				if (await readsRendererVariable(asarPath)) {
+					report("warn", `${asarPath} also reads ${RENDERER_URL_ENV}; that app would try to load Grok Bot's patched renderer`);
+				}
+			} catch {
+				// Not an Electron app with a readable package.json; it can't read the variable.
 			}
-		} catch {
-			// Not an Electron app with a readable package.json; it can't read the variable.
 		}
 	}
 

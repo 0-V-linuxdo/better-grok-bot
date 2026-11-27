@@ -468,14 +468,15 @@ export class Agent {
 		}
 	}
 
-	/** macOS: `launchctl setenv` does not survive a reboot, so the agent re-exports the hook at every start. */
+	/** macOS: drop a leftover session-wide `VITE_DEV_SERVER_URL` this install owns. Do not re-export it. */
 	private async reexportHook(state: State): Promise<void> {
 		const hook = state.hook;
 		if (this.ctx.platform.id !== "darwin" || !hook) return;
 		const current = (await this.deps.run(["launchctl", "getenv", RENDERER_URL_ENV])).stdout.trim();
-		if (current === "" || current === hook.value) {
-			const result = await this.deps.run(["launchctl", "setenv", RENDERER_URL_ENV, hook.value]);
-			if (result.code !== 0) this.ctx.log.error(`launchctl setenv failed: ${result.stderr.trim()}`);
+		if (current === "") return;
+		if (current === hook.value || current.endsWith("/GrokMods/current/renderer/index.html")) {
+			const result = await this.deps.run(["launchctl", "unsetenv", RENDERER_URL_ENV]);
+			if (result.code !== 0) this.ctx.log.error(`launchctl unsetenv failed: ${result.stderr.trim()}`);
 			return;
 		}
 		this.ctx.log.warn(`${RENDERER_URL_ENV} is set to ${current} by something else; leaving it`);

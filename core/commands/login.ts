@@ -5,34 +5,15 @@ import { readConfig } from "../config.ts";
 import type { CoreContext } from "../context.ts";
 import { errorMessage } from "../errors.ts";
 import { rendererUrl } from "../paths.ts";
+import { runCommand } from "../platform/common.ts";
 import { readState } from "../state.ts";
 import { parseArgs } from "./args.ts";
 import { type CommandEnv, installedBinary } from "./env.ts";
 
-async function launchctlGetenv(name: string): Promise<string> {
-	const proc = Bun.spawn(["launchctl", "getenv", name], { stdout: "pipe", stderr: "ignore" });
-	const text = await new Response(proc.stdout).text();
-	await proc.exited;
-	return text.trim();
-}
-
-/** macOS: export the renderer URL ourselves. Do not wait for `bgb agent` — it can take minutes to boot. */
-async function exportLaunchdHook(ctx: CoreContext, url: string): Promise<void> {
-	const current = await launchctlGetenv(RENDERER_URL_ENV);
-	if (current !== "" && current !== url) {
-		throw new Error(`${RENDERER_URL_ENV} is set to ${current} by something else`);
-	}
-	if (current !== url) {
-		const proc = Bun.spawn(["launchctl", "setenv", RENDERER_URL_ENV, url], { stdout: "ignore", stderr: "pipe" });
-		const stderr = await new Response(proc.stderr).text();
-		if ((await proc.exited) !== 0) throw new Error(`launchctl setenv failed: ${stderr.trim()}`);
-	}
-	ctx.log.info(`login: ${RENDERER_URL_ENV} is exported`);
-}
-
 /**
  * `bgb login`, run once per login session by the autostart artifacts only: make sure the agent (and on
- * macOS the hook) is up, then open Grok Bot when `openAtLogin` is set and it isn't running yet.
+ * macOS, clear a leftover session-wide renderer URL) is up, then open Grok Bot when `openAtLogin` is
+ * set and it isn't running yet. Grok Bot is launched with `--env` so only that process sees the URL.
  */
 export async function runLogin(env: CommandEnv, argv: readonly string[]): Promise<number> {
 	parseArgs(argv, { usage: "bgb login" });
@@ -42,7 +23,15 @@ export async function runLogin(env: CommandEnv, argv: readonly string[]): Promis
 	let failed = false;
 	try {
 		if (ctx.platform.id === "darwin") {
-			if ((await readState(ctx.paths)).hook) await exportLaunchdHook(ctx, url);
+			if ((await readState(ctx.paths)).hook) {
+				const { clearOwnedSessionHook } = await import("../platform/darwin.ts");
+				const result = await clearOwnedSessionHook(runCommand, url);
+				if (result === "foreign") {
+					const { sessionHookValue } = await import("../platform/darwin.ts");
+					throw new Error(`${RENDERER_URL_ENV} is set to ${await sessionHookValue(runCommand)} by something else`);
+				}
+				if (result === "cleared") ctx.log.info(`login: cleared leftover session ${RENDERER_URL_ENV}`);
+			}
 		} else {
 			if (!(await readLiveAgent(ctx.paths))) await ctx.platform.startAgent(installedBinary(ctx), ctx.paths);
 			await waitForAgent(ctx.paths, config.bridgePort, { timeoutMs: 60_000 });

@@ -59,7 +59,7 @@ export async function clearDataExceptBin(paths: DataPaths): Promise<string[]> {
 function lostHookRecord(ctx: CoreContext, host: SetupHost, url: string): HookRecord {
 	switch (ctx.platform.id) {
 		case "darwin":
-			return { kind: "launchctl", value: url };
+			return { kind: "wrapper-app", value: url, path: path.join(host.home, "Applications", "Better Grok Bot.app") };
 		case "win32":
 			return { kind: "user-env", value: url };
 		case "linux": {

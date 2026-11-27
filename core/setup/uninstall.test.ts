@@ -55,7 +55,7 @@ test("a hook that is still active after state was lost is removed", async () => 
 	const removed = calls.find((call) => call.name === "hookRemove")?.args[0] as HookRecord | undefined;
 	expect(removed?.value).toBe(rendererUrl(ctx.paths));
 	expect(removed?.kind).toBe(
-		ctx.platform.id === "darwin" ? "launchctl" : ctx.platform.id === "win32" ? "user-env" : "desktop-entry",
+		ctx.platform.id === "darwin" ? "wrapper-app" : ctx.platform.id === "win32" ? "user-env" : "desktop-entry",
 	);
 	expect(host.out).not.toContain("The Grok Bot hook was changed by something else; left it untouched.");
 });

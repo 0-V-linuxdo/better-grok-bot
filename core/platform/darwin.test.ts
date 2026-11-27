@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { dataPaths, rendererUrl } from "../paths.ts";
@@ -9,13 +9,20 @@ import {
 	AGENT_LABEL,
 	HOOK_LABEL,
 	LOGIN_LABEL,
+	WRAPPER_BUNDLE_ID,
 	agentPlist,
+	clearOwnedSessionHook,
 	createDarwinAdapter,
-	hookPlist,
+	hookWatcherPlist,
+	isLegacySetenvHookPlist,
 	launchAgentPath,
 	loginPlist,
 	parsePsMainPid,
 	plistXml,
+	remountWatchPath,
+	wrapperAppPath,
+	wrapperLauncherScript,
+	wrapperRemountScript,
 } from "./darwin.ts";
 import { type AppInstall, HookConflictError } from "./types.ts";
 
@@ -66,35 +73,176 @@ const APP: AppInstall = {
 	version: "0.68.1",
 };
 
-describe("hook (launchctl)", () => {
-	test("installs when unset, reports active, removes only our value", async () => {
+describe("hook (wrapper app)", () => {
+	test("installs a Grok-Bot-only wrapper, unsets a leftover session env, removes only our wrapper", async () => {
+		launchdEnv = URL;
 		const darwin = adapter();
+		const home = path.join(tmp, "home");
+		const dest = wrapperAppPath(home);
 		expect(await darwin.hookStatus(URL, APP)).toEqual({ state: "absent" });
 		const record = await darwin.hookInstall(URL, APP, null);
-		expect(record).toEqual({ kind: "launchctl", value: URL });
-		expect(launchdEnv).toBe(URL);
+		expect(record).toEqual({ kind: "wrapper-app", value: URL, path: dest });
+		expect(launchdEnv).toBeNull();
+		expect(calls.some((argv) => argv[1] === "setenv")).toBe(false);
+		expect(await readFile(path.join(dest, "Contents/Resources/hook-url"), "utf8")).toBe(`${URL}\n`);
+		expect(await readFile(path.join(dest, "Contents/Resources/executable"), "utf8")).toBe(`${APP.executable}\n`);
+		expect(await readFile(path.join(dest, "Contents/MacOS/launcher"), "utf8")).toBe(wrapperLauncherScript(APP.root, URL));
+		expect(await readFile(remountWatchPath(dest), "utf8")).toBe(wrapperRemountScript());
+		const hookPlist = launchAgentPath(home, HOOK_LABEL);
+		expect(await readFile(hookPlist, "utf8")).toBe(hookWatcherPlist(dest, home));
+		expect(calls).toContainEqual(["launchctl", "bootout", `gui/501/${HOOK_LABEL}`]);
+		expect(calls).toContainEqual(["launchctl", "bootstrap", "gui/501", hookPlist]);
 		expect(await darwin.hookStatus(URL, APP)).toEqual({ state: "active" });
 		expect(await darwin.hookRemove(record)).toBe("removed");
-		expect(launchdEnv).toBeNull();
+		expect(await Bun.file(dest).exists()).toBe(false);
+		expect(await Bun.file(hookPlist).exists()).toBe(false);
 	});
 
-	test("a foreign value is a conflict and is never overwritten", async () => {
+	test("a foreign session value is a conflict and is never overwritten", async () => {
 		launchdEnv = "http://localhost:5173/";
 		const darwin = adapter();
 		expect(await darwin.hookStatus(URL, APP)).toEqual({ state: "conflict", value: "http://localhost:5173/" });
 		await expect(darwin.hookInstall(URL, APP, null)).rejects.toBeInstanceOf(HookConflictError);
 		expect(calls.some((argv) => argv[1] === "setenv")).toBe(false);
+		expect(calls.some((argv) => argv[1] === "unsetenv")).toBe(false);
 		expect(await darwin.hookRemove({ kind: "launchctl", value: URL })).toBe("not-owned");
 		expect(launchdEnv).toBe("http://localhost:5173/");
 	});
 
-	test("a grok-mods value is replaced", async () => {
+	test("a grok-mods session value is cleared and replaced by the wrapper", async () => {
 		launchdEnv = "file:///Users/u/Library/Application%20Support/GrokMods/current/renderer/index.html";
 		const darwin = adapter();
 		expect(await darwin.hookStatus(URL, APP)).toEqual({ state: "absent" });
 		await darwin.hookInstall(URL, APP, null);
-		expect(launchdEnv).toBe(URL);
+		expect(launchdEnv).toBeNull();
+		expect(await darwin.hookStatus(URL, APP)).toEqual({ state: "active" });
 	});
+
+	test("an old launchctl record still unsets only our session value", async () => {
+		launchdEnv = URL;
+		const darwin = adapter();
+		expect(await darwin.hookRemove({ kind: "launchctl", value: URL })).toBe("removed");
+		expect(launchdEnv).toBeNull();
+	});
+});
+
+test("wrapperLauncherScript quotes the app path and URL", () => {
+	const script = wrapperLauncherScript("/Applications/Grok Bot.app", "file:///tmp/a'b?bgb");
+	expect(script.startsWith("#!/bin/sh\n")).toBe(true);
+	expect(script).toContain("open -na '/Applications/Grok Bot.app'");
+	expect(script).toContain(`VITE_DEV_SERVER_URL=file:///tmp/a'\\''b?bgb`);
+	expect(script).not.toContain("launchctl");
+});
+
+test("wrapperRemountScript never setenv's and remounts only a vanilla official process", async () => {
+	const script = wrapperRemountScript();
+	expect(script.startsWith("#!/bin/sh\n")).toBe(true);
+	expect(script).toContain('"$OPEN_CMD" -na "$TARGET" --env');
+	expect(script).toContain("VITE_DEV_SERVER_URL");
+	expect(script).toContain("remount.pending");
+	expect(script).not.toContain("setenv");
+	expect(script).not.toContain("launchctl");
+	expect(isLegacySetenvHookPlist(`ProgramArguments setenv ${"VITE_DEV_SERVER_URL"}`)).toBe(true);
+	expect(isLegacySetenvHookPlist(hookWatcherPlist("/tmp/Better Grok Bot.app", "/tmp/home"))).toBe(false);
+	const hookPlist = hookWatcherPlist("/tmp/Better Grok Bot.app", "/tmp/home");
+	expect(hookPlist).toContain("<string>Interactive</string>");
+	expect(hookPlist).toContain("<key>LegacyTimers</key>\n\t<true/>");
+	expect(hookPlist).toContain("<key>HOME</key>");
+	expect(hookPlist).not.toContain("<string>Background</string>");
+
+
+	const wrap = path.join(tmp, "Better Grok Bot.app");
+	const macos = path.join(wrap, "Contents", "MacOS");
+	const res = path.join(wrap, "Contents", "Resources");
+	const bin = path.join(tmp, "bin");
+	await mkdir(macos, { recursive: true });
+	await mkdir(res, { recursive: true });
+	await mkdir(bin, { recursive: true });
+	await writeFile(path.join(res, "hook-url"), `${URL}\n`);
+	await writeFile(path.join(res, "target"), `${APP.root}\n`);
+	await writeFile(path.join(res, "executable"), `${APP.executable}\n`);
+	const watch = remountWatchPath(wrap);
+	await writeFile(watch, script);
+	await chmod(watch, 0o755);
+
+	const stateFile = path.join(tmp, "proc-state");
+	const openLog = path.join(tmp, "open.log");
+	const killLog = path.join(tmp, "kill.log");
+	await writeFile(path.join(bin, "ps"), `#!/bin/sh
+read state < "$BGB_TEST_STATE"
+if [ "$1" = "eww" ]; then
+	if [ "$state" = "hooked" ]; then
+		printf '%s\n' "${APP.executable} OSLogRateLimit=64 VITE_DEV_SERVER_URL=${URL} USER=u"
+	else
+		printf '%s\n' "${APP.executable} OSLogRateLimit=64 USER=u"
+	fi
+	exit 0
+fi
+if [ "$state" = "dead" ]; then exit 0; fi
+printf ' 4242 %s\n' "${APP.executable}"
+`)
+	await writeFile(path.join(bin, "kill"), `#!/bin/sh
+echo "$*" >> "$BGB_TEST_KILL"
+if [ "$1" = "-0" ]; then
+	read state < "$BGB_TEST_STATE"
+	if [ "$state" = "dead" ]; then exit 1; fi
+	exit 0
+fi
+if [ "$1" = "-TERM" ] || [ "$1" = "-KILL" ]; then
+	printf 'dead\n' > "$BGB_TEST_STATE"
+fi
+exit 0
+`)
+	await writeFile(path.join(bin, "open"), `#!/bin/sh
+echo "$*" >> "$BGB_TEST_OPEN"
+printf 'hooked\n' > "$BGB_TEST_STATE"
+exit 0
+`)
+	await writeFile(path.join(bin, "sleep"), "#!/bin/sh\nexit 0\n")
+	for (const name of ["ps", "kill", "open", "sleep"]) await chmod(path.join(bin, name), 0o755);
+
+	const env = {
+		BGB_PS: path.join(bin, "ps"),
+		BGB_OPEN: path.join(bin, "open"),
+		BGB_SLEEP: path.join(bin, "sleep"),
+		BGB_KILL: path.join(bin, "kill"),
+		BGB_REMOUNT_ONCE: "1",
+		BGB_REMOUNT_SETTLE: "0",
+		BGB_TEST_STATE: stateFile,
+		BGB_TEST_OPEN: openLog,
+		BGB_TEST_KILL: killLog,
+	};
+
+	await writeFile(stateFile, "vanilla\n");
+	const vanilla = Bun.spawn([watch], { env: { ...process.env, ...env }, stdout: "pipe", stderr: "pipe" });
+	expect(await vanilla.exited).toBe(0);
+	expect((await Bun.file(openLog).text()).trim()).toBe(`-na ${APP.root} --env VITE_DEV_SERVER_URL=${URL}`);
+	expect(await Bun.file(stateFile).text()).toBe("hooked\n");
+	expect(await Bun.file(killLog).text()).toContain("-TERM 4242");
+
+	await rm(openLog, { force: true });
+	await rm(killLog, { force: true });
+	const hooked = Bun.spawn([watch], { env: { ...process.env, ...env }, stdout: "pipe", stderr: "pipe" });
+	expect(await hooked.exited).toBe(0);
+	expect(await Bun.file(openLog).exists()).toBe(false);
+	expect(await Bun.file(killLog).exists()).toBe(false);
+
+	await writeFile(stateFile, "dead\n");
+	await writeFile(path.join(res, "remount.pending"), "4242\n");
+	const pending = Bun.spawn([watch], { env: { ...process.env, ...env }, stdout: "pipe", stderr: "pipe" });
+	expect(await pending.exited).toBe(0);
+	expect((await Bun.file(openLog).text()).trim()).toBe(`-na ${APP.root} --env VITE_DEV_SERVER_URL=${URL}`);
+	expect(await Bun.file(path.join(res, "remount.pending")).exists()).toBe(false);
+}, 15_000);
+test("clearOwnedSessionHook unsets ours and leaves a foreign value", async () => {
+	launchdEnv = URL;
+	expect(await clearOwnedSessionHook(run, URL)).toBe("cleared");
+	expect(launchdEnv).toBeNull();
+	launchdEnv = "http://localhost:5173/";
+	expect(await clearOwnedSessionHook(run, URL)).toBe("foreign");
+	expect(launchdEnv).toBe("http://localhost:5173/");
+	launchdEnv = null;
+	expect(await clearOwnedSessionHook(run, URL)).toBe("absent");
 });
 
 test("parsePsMainPid ignores helpers and other apps", () => {
@@ -125,13 +273,8 @@ describe("plists", () => {
 		expect(login).toContain("<string>login</string>");
 		expect(login).toContain("<key>RunAtLoad</key>\n	<true/>");
 		expect(login).not.toContain("KeepAlive");
-		const hook = hookPlist(paths);
-		expect(hook).toContain(`<string>${HOOK_LABEL}</string>`);
-		expect(hook).toContain("/bin/launchctl");
-		expect(hook).toContain("setenv");
-		expect(hook).toContain(URL.replaceAll("&", "&amp;"));
-		expect(hook).not.toContain("KeepAlive");
-		expect(hook).not.toContain("/bin/bgb");
+		expect(login).not.toContain("setenv");
+		expect(WRAPPER_BUNDLE_ID).toContain("bettergrokbot.launcher");
 	});
 
 	test("values are XML-escaped", () => {
@@ -150,26 +293,47 @@ describe("plists", () => {
 });
 
 describe("autostart and agent", () => {
-	test("autostartInstall writes three plists and loads hook then agent", async () => {
+	test("autostartInstall writes agent and login plists, drops the old setenv job, loads agent", async () => {
 		const darwin = adapter();
 		const data = dataPaths(path.join(tmp, "data"));
-		await darwin.autostartInstall(path.join(data.bin, "bgb"), data);
 		const home = path.join(tmp, "home");
+		await mkdir(path.dirname(launchAgentPath(home, HOOK_LABEL)), { recursive: true });
+		await writeFile(launchAgentPath(home, HOOK_LABEL), "stale setenv VITE_DEV_SERVER_URL job\n");
+		await darwin.autostartInstall(path.join(data.bin, "bgb"), data);
 		expect(await readFile(launchAgentPath(home, AGENT_LABEL), "utf8")).toBe(agentPlist(path.join(data.bin, "bgb"), data));
 		expect(await readFile(launchAgentPath(home, LOGIN_LABEL), "utf8")).toBe(loginPlist(path.join(data.bin, "bgb"), data));
-		expect(await readFile(launchAgentPath(home, HOOK_LABEL), "utf8")).toBe(hookPlist(data));
+		expect(await Bun.file(launchAgentPath(home, HOOK_LABEL)).exists()).toBe(false);
 		expect(calls).toEqual([
 			["launchctl", "bootout", `gui/501/${HOOK_LABEL}`],
-			["launchctl", "bootstrap", "gui/501", launchAgentPath(home, HOOK_LABEL)],
 			["launchctl", "bootout", `gui/501/${AGENT_LABEL}`],
 			["launchctl", "bootstrap", "gui/501", launchAgentPath(home, AGENT_LABEL)],
 		]);
 		await darwin.autostartRemove();
 		expect(await Bun.file(launchAgentPath(home, AGENT_LABEL)).exists()).toBe(false);
 		expect(await Bun.file(launchAgentPath(home, LOGIN_LABEL)).exists()).toBe(false);
-		expect(await Bun.file(launchAgentPath(home, HOOK_LABEL)).exists()).toBe(false);
 		expect(calls).toContainEqual(["launchctl", "bootout", `gui/501/${LOGIN_LABEL}`]);
-		expect(calls).toContainEqual(["launchctl", "bootout", `gui/501/${HOOK_LABEL}`]);
+		// hook already dropped during install; autostartRemove must not require another bootout
+		expect(await Bun.file(launchAgentPath(home, HOOK_LABEL)).exists()).toBe(false);
+	});
+
+	test("autostart leaves a remount watcher hook in place", async () => {
+		const darwin = adapter();
+		const data = dataPaths(path.join(tmp, "data"));
+		const home = path.join(tmp, "home");
+		const dest = wrapperAppPath(home);
+		const hookPlist = launchAgentPath(home, HOOK_LABEL);
+		const watcher = hookWatcherPlist(dest, home);
+		await mkdir(path.dirname(hookPlist), { recursive: true });
+		await writeFile(hookPlist, watcher);
+		await darwin.autostartInstall(path.join(data.bin, "bgb"), data);
+		expect(await readFile(hookPlist, "utf8")).toBe(watcher);
+		expect(calls.some((argv) => argv[1] === "bootout" && argv[2]?.endsWith(HOOK_LABEL))).toBe(false);
+		calls.length = 0;
+		await darwin.autostartRemove();
+		expect(await readFile(hookPlist, "utf8")).toBe(watcher);
+		expect(calls.some((argv) => argv[1] === "bootout" && argv[2]?.endsWith(HOOK_LABEL))).toBe(false);
+		expect(calls).toContainEqual(["launchctl", "bootout", `gui/501/${AGENT_LABEL}`]);
+		expect(calls).toContainEqual(["launchctl", "bootout", `gui/501/${LOGIN_LABEL}`]);
 	});
 
 	test("startAgent spawns detached with BGB_DATA_DIR without a plist, kickstarts with one", async () => {

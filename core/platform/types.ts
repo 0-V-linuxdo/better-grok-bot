@@ -15,6 +15,7 @@ export interface RunningApp {
 
 export type HookRecord =
 	| { kind: "launchctl" | "user-env"; value: string }
+	| { kind: "wrapper-app"; value: string; path: string }
 	| { kind: "desktop-entry"; value: string; path: string; origin: "created" | "system-copy" | "user-file" };
 
 export type HookStatus = { state: "active" } | { state: "absent" } | { state: "conflict"; value: string };

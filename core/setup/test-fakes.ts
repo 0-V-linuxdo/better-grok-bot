@@ -23,7 +23,12 @@ export function recordingAdapter(calls: Call[], overrides: Partial<PlatformAdapt
 		findRunningApp: async () => undefined,
 		quitApp: async () => true,
 		launchApp: async () => {},
-		hookInstall: async (url) => ({ kind: id === "win32" ? "user-env" : "launchctl", value: url }),
+		hookInstall: async (url) =>
+			id === "win32"
+				? { kind: "user-env", value: url }
+				: id === "linux"
+					? { kind: "desktop-entry", value: url, path: "/tmp/grok-bot.desktop", origin: "created" }
+					: { kind: "wrapper-app", value: url, path: "/tmp/Better Grok Bot.app" },
 		hookRemove: async () => "removed",
 		hookStatus: async () => ({ state: "absent" }),
 		autostartInstall: async () => {},
