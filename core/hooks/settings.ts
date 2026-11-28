@@ -8,10 +8,20 @@ const SECTION = escape(String.raw`\.jsx\)\((\i),\{anchorId:` + "`[^`]+`" + Strin
 const ROW = escape(String.raw`\.jsx\)\((\i),\{anchorId:` + "`[^`]+`" + String.raw`,description:`);
 const TOGGLE = escape(String.raw`\.jsx\)\((\i),\{[^{}]*isChecked:\i,isDisabled:`);
 const SELECT = escape(String.raw`\.jsx\)\((\i),\{"aria-label":\i,[^{}]*onValueChange:\i,[^{}]*options:\i,[^{}]*placement:`);
-const BUTTON = escape(
+const BUTTON_BODY2 = escape(
 	String.raw`\.jsx\)\((\i),\{onClick:\i,size:` +
 		"`md`" +
 		String.raw`,style:(\i)\.body2,type:` +
+		"`button`" +
+		String.raw`,variant:` +
+		"`secondary`",
+);
+
+/** Grok Bot 1.3.0 dropped `body2` in General; the same Button uses `style:<ident>.sm`. */
+const BUTTON_SM = escape(
+	String.raw`\.jsx\)\((\i),\{onClick:\i,size:` +
+		"`md`" +
+		String.raw`,style:(\i)\.sm,type:` +
 		"`button`" +
 		String.raw`,variant:` +
 		"`secondary`",
@@ -29,13 +39,24 @@ function unique(name: string, pattern: RegExp, text: string, group = 1): string 
 	return only;
 }
 
+/** Prefer `body2` (≤1.2.x); fall back to `sm` (1.3.0+). */
+function uniqueButton(text: string): { button: string; textStyles: string } {
+	for (const pattern of [BUTTON_BODY2, BUTTON_SM]) {
+		try {
+			return { button: unique("Button", pattern, text), textStyles: unique("textStyles", pattern, text, 2) };
+		} catch {
+			continue;
+		}
+	}
+	throw new Error("settings primitive Button not found unambiguously");
+}
+
 function settingsCall(text: string): string {
 	const section = unique("Section", SECTION, text);
 	const row = unique("Row", ROW, text);
 	const toggle = unique("Toggle", TOGGLE, text);
 	const select = unique("Select", SELECT, text);
-	const button = unique("Button", BUTTON, text);
-	const textStyles = unique("textStyles", BUTTON, text, 2);
+	const { button, textStyles } = uniqueButton(text);
 	return `globalThis.BetterGrokBot?.settingsSection({Section:${section},Row:${row},Toggle:${toggle},Select:${select},Button:${button},textStyles:${textStyles}})`;
 }
 
@@ -52,7 +73,7 @@ export const settingsHook = definePlugin({
 	id: "bgb-settings",
 	name: "Settings section",
 	description: "Adds a Better Grok Bot tab to Settings.",
-	version: "1.1.1",
+	version: "1.1.2",
 	apiVersion: 1,
 	patches: [
 		{

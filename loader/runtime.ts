@@ -45,11 +45,23 @@ export interface LoaderRuntime {
 	settingsFor(id: string, fields: Readonly<Record<string, SettingField>>): PluginSettings;
 	/** Fixed, rejecting command path for the loaded active sidebar-folders plugin only. */
 	executeSidebar(command: SidebarCommand): Promise<SidebarResult>;
+	/**
+	 * Live-enable / live-disable already `define()`'d plugins from the agent's plugin list.
+	 * Calls `exports.stop()` when a plugin is no longer active, and re-runs the factory if it is
+	 * enabled again on this page (no reload). An empty list is ignored so a stub status cannot
+	 * tear everything down.
+	 */
+	applyAgentStatus(plugins: readonly PluginStatus[]): void;
 }
 
 interface LoadedPlugin {
 	ctx: PluginContext;
 	exports: PluginExports;
+}
+
+interface StagedPlugin {
+	factory: (ctx: PluginContext) => PluginExports;
+	ctx: PluginContext;
 }
 
 function isUiDeps(value: Partial<UiDeps>): value is UiDeps {
@@ -77,6 +89,8 @@ export function createRuntime(options: RuntimeOptions): LoaderRuntime {
 	const defined = new Set<string>();
 	let brandCatalogFailed = false;
 	const loaded = new Map<string, LoadedPlugin>();
+	/** Factories kept after `stop()` so a live re-enable can start the plugin without reload. */
+	const staged = new Map<string, StagedPlugin>();
 	/** Runtime error per plugin downgraded from `active` to `runtime-failed`. */
 	const runtimeFailures = new Map<string, string>();
 	const reportedCalls = new Set<string>();
@@ -169,6 +183,53 @@ export function createRuntime(options: RuntimeOptions): LoaderRuntime {
 		return createBoundary(deps.React, deps.jsx, inner, label, plugin.ctx.log);
 	};
 
+
+	const stopLoaded = (id: string): boolean => {
+		const plugin = loaded.get(id);
+		if (plugin === undefined) return false;
+		const stop = plugin.exports.stop;
+		if (typeof stop !== "function") {
+			log.warn(`plugin "${id}" has no stop(); disable takes effect on reload`);
+			return false;
+		}
+		try {
+			stop();
+		} catch (error) {
+			log.error(`plugin "${id}" stop() threw:`, error);
+		}
+		loaded.delete(id);
+		return true;
+	};
+
+	const startStaged = (id: string): void => {
+		if (loaded.has(id)) return;
+		const entry = staged.get(id);
+		if (entry === undefined) return;
+		try {
+			const exports = entry.factory(entry.ctx);
+			if (!isRecord(exports)) {
+				markRuntimeFailed(id, "runtime factory did not return an exports object");
+				return;
+			}
+			loaded.set(id, { ctx: entry.ctx, exports });
+			runtimeFailures.delete(id);
+		} catch (error) {
+			markRuntimeFailed(id, `runtime threw: ${describeError(error)}`, error);
+		}
+	};
+
+	const applyAgentStatus = (plugins: readonly PluginStatus[]): void => {
+		if (plugins.length === 0) return;
+		const byId = new Map(plugins.map((plugin) => [plugin.id, plugin]));
+		for (const id of [...loaded.keys()]) {
+			const status = byId.get(id);
+			if (status === undefined || status.state !== "active") stopLoaded(id);
+		}
+		for (const plugin of plugins) {
+			if (plugin.state === "active") startStaged(plugin.id);
+		}
+	};
+
 	const runtime: BetterGrokBotRuntime = {
 		version: manifest.bgbVersion,
 		manifest,
@@ -217,6 +278,7 @@ export function createRuntime(options: RuntimeOptions): LoaderRuntime {
 					markRuntimeFailed(id, "runtime factory did not return an exports object");
 					return;
 				}
+				staged.set(id, { factory, ctx });
 				loaded.set(id, { ctx, exports });
 			} catch (error) {
 				log.error(`define() for plugin "${id}" failed:`, error);
@@ -329,5 +391,5 @@ export function createRuntime(options: RuntimeOptions): LoaderRuntime {
 		return result;
 	};
 
-	return { runtime: Object.freeze(runtime), settingsFor, executeSidebar };
+	return { runtime: Object.freeze(runtime), settingsFor, executeSidebar, applyAgentStatus };
 }

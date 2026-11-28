@@ -1,5 +1,9 @@
-import { describe, expect, test } from "bun:test";
-import { barView, currentSummary, formatCountdown, formatPercent, formatResetCountdown, resetLabel, resetTitle } from "./runtime.ts";
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import plugin from "./plugin.ts";
+import { barView, currentSummary, formatCountdown, formatPercent, formatResetCountdown, openModalDialog, placeUsagePanel, resetLabel, resetTitle, triggerLabel } from "./runtime.ts";
 
 const NOW = 1_700_000_000_000;
 const DAY = 24 * 60 * 60 * 1000;
@@ -20,6 +24,22 @@ describe("formatPercent", () => {
 		expect(formatPercent(0.2)).toBe(new Intl.NumberFormat(undefined, { style: "percent" }).format(0.01));
 		expect(formatPercent(250)).toBe(new Intl.NumberFormat(undefined, { style: "percent" }).format(1));
 		expect(formatPercent(Number.NaN)).toBe(new Intl.NumberFormat(undefined, { style: "percent" }).format(0));
+	});
+});
+
+describe("triggerLabel", () => {
+	test("stays off by default, like Void++ UsageDisplay showPercent", () => {
+		expect(plugin.version).toBe("0.1.8");
+		expect(plugin.settings?.showPercent).toMatchObject({ type: "boolean", default: false });
+		expect(triggerLabel(false, 42, false)).toBeNull();
+		expect(triggerLabel(false, null, true)).toBeNull();
+	});
+
+	test("renders the used percent beside the ring when the setting is on", () => {
+		expect(triggerLabel(true, 42.4, false)).toBe(formatPercent(42.4));
+		expect(triggerLabel(true, 0, false)).toBe(formatPercent(0));
+		expect(triggerLabel(true, null, true)).toBe("…");
+		expect(triggerLabel(true, null, false)).toBe("—");
 	});
 });
 
@@ -56,18 +76,18 @@ describe("formatResetCountdown", () => {
 });
 
 describe("barView", () => {
-	test("loading without data shows the placeholder; empty, unavailable and failed hide", () => {
+	test("unknown or empty weekly percent still shows the waiting ring, not a hidden unmount", () => {
 		expect(barView({ status: "loading" }, NOW)).toEqual({ kind: "loading" });
 		expect(barView({ status: "idle" }, NOW)).toEqual({ kind: "loading" });
-		expect(barView({ status: "failed" }, NOW)).toEqual({ kind: "hidden" });
-		expect(barView({ status: "empty" }, NOW)).toEqual({ kind: "hidden" });
-		expect(barView({ status: "unavailable" }, NOW)).toEqual({ kind: "hidden" });
-		expect(barView(undefined, NOW)).toEqual({ kind: "hidden" });
+		expect(barView({ status: "failed" }, NOW)).toEqual({ kind: "loading" });
+		expect(barView({ status: "empty" }, NOW)).toEqual({ kind: "loading" });
+		expect(barView({ status: "unavailable" }, NOW)).toEqual({ kind: "loading" });
+		expect(barView(undefined, NOW)).toEqual({ kind: "loading" });
+		expect(barView({ status: "ready", value: { sandUsagePercent: null } }, NOW)).toEqual({ kind: "loading" });
 	});
 
-	test("hides for enterprise seats and plans without a weekly percentage", () => {
+	test("hides only for enterprise seats (no weekly pool)", () => {
 		expect(barView({ status: "ready", value: { enterpriseTeamId: "t", sandUsagePercent: 10 } }, NOW)).toEqual({ kind: "hidden" });
-		expect(barView({ status: "ready", value: { sandUsagePercent: null } }, NOW)).toEqual({ kind: "hidden" });
 	});
 
 	test("maps the percentage to a clamped meter with a Void++ tone", () => {
@@ -86,5 +106,86 @@ describe("barView", () => {
 		});
 		expect(barView({ status: "ready", value: { sandUsagePercent: 140 } }, NOW)).toMatchObject({ tone: "danger", percent: 100 });
 		expect(barView({ status: "failed", previous: { sandUsagePercent: 12 } }, NOW)).toMatchObject({ kind: "meter", percent: 12 });
+	});
+});
+
+describe("placeUsagePanel", () => {
+	test("pins the panel above the ring, 8px gap, right-aligned", () => {
+		const style: Record<string, string> = {};
+		const panel = { style } as unknown as HTMLElement;
+		const anchor = {
+			getBoundingClientRect: () =>
+				({ x: 700, y: 500, top: 500, right: 728, bottom: 528, left: 700, width: 28, height: 28, toJSON() {} }) as DOMRect,
+		} as unknown as HTMLElement;
+		const prevW = Object.getOwnPropertyDescriptor(globalThis, "innerWidth");
+		const prevH = Object.getOwnPropertyDescriptor(globalThis, "innerHeight");
+		Object.defineProperty(globalThis, "innerWidth", { configurable: true, value: 800 });
+		Object.defineProperty(globalThis, "innerHeight", { configurable: true, value: 600 });
+		try {
+			placeUsagePanel(panel, anchor);
+			expect(style.position).toBe("fixed");
+			expect(style.right).toBe("72px");
+			expect(style.bottom).toBe("108px");
+			expect(style.left).toBe("auto");
+			expect(style.top).toBe("auto");
+		} finally {
+			if (prevW) Object.defineProperty(globalThis, "innerWidth", prevW);
+			else Reflect.deleteProperty(globalThis, "innerWidth");
+			if (prevH) Object.defineProperty(globalThis, "innerHeight", prevH);
+			else Reflect.deleteProperty(globalThis, "innerHeight");
+		}
+	});
+});
+
+describe("usage control hit testing", () => {
+	const css = readFileSync(join(dirname(import.meta.path), "styles.css"), "utf8");
+
+	test("the wrap and ring keep pointer-events auto so official row pointer-events none cannot eat hover or click", () => {
+		expect(css).toContain(".bgb-weekly-usage-wrap");
+		expect(css).not.toMatch(/\.bgb-weekly-usage-wrap\s*\{[^}]*display:\s*contents/);
+		expect(css).toMatch(/\.bgb-weekly-usage-wrap\s*\{[^}]*pointer-events:\s*auto/);
+		expect(css).toMatch(/\.sand-prompt-actions-trailing \.bgb-weekly-usage\s*\{[^}]*pointer-events:\s*auto/);
+	});
+});
+
+describe("openModalDialog", () => {
+	beforeAll(() => GlobalRegistrator.register());
+	afterAll(() => GlobalRegistrator.unregister());
+
+	test("shows a closed dialog in place, without moving it to document.body", () => {
+		const host = document.createElement("div");
+		const dialog = document.createElement("dialog");
+		document.body.append(host);
+		host.append(dialog);
+		try {
+			expect(dialog.open).toBe(false);
+			openModalDialog(dialog);
+			expect(dialog.open).toBe(true);
+			expect(dialog.parentElement).toBe(host);
+			dialog.close();
+			openModalDialog(dialog);
+			expect(dialog.open).toBe(true);
+			expect(dialog.parentElement).toBe(host);
+		} finally {
+			dialog.close();
+			host.remove();
+		}
+	});
+
+	test("ignores non-dialog nodes and dialogs that are already open", () => {
+		const div = document.createElement("div");
+		expect(() => openModalDialog(div)).not.toThrow();
+		expect(() => openModalDialog(null)).not.toThrow();
+		const dialog = document.createElement("dialog");
+		document.body.append(dialog);
+		try {
+			dialog.showModal();
+			expect(() => openModalDialog(dialog)).not.toThrow();
+			expect(dialog.open).toBe(true);
+			expect(dialog.parentElement).toBe(document.body);
+		} finally {
+			dialog.close();
+			dialog.remove();
+		}
 	});
 });

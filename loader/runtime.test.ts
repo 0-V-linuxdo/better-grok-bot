@@ -16,7 +16,7 @@ function setup(plugins: PluginStatus[]) {
 	const log = recordingLogger();
 	let currentScript: string | undefined;
 	const hooks = createHookRegistry({ log, createSection: () => () => null });
-	const { runtime, settingsFor, executeSidebar } = createRuntime({
+	const { runtime, settingsFor, executeSidebar, applyAgentStatus } = createRuntime({
 		manifest: manifestWith(plugins),
 		hooks,
 		services: createServicesClient(offlineBridgeClient(), log),
@@ -33,7 +33,7 @@ function setup(plugins: PluginStatus[]) {
 			currentScript = undefined;
 		}
 	};
-	return { runtime, hooks, log, fromScript, settingsFor, executeSidebar };
+	return { runtime, hooks, log, fromScript, settingsFor, executeSidebar, applyAgentStatus };
 }
 
 describe("define", () => {
@@ -437,5 +437,73 @@ describe("settings", () => {
 		ctx?.storage.set("seen", { count: 1 });
 		expect(localStorage.getItem("bgb:alpha:setting:mode")).toBe('"manual"');
 		expect(localStorage.getItem("bgb:alpha:seen")).toBe('{"count":1}');
+	});
+});
+
+
+describe("applyAgentStatus", () => {
+	test("calls stop() when the agent marks a plugin disabled, and a later tick does not resurrect it", () => {
+		const { runtime, fromScript, applyAgentStatus } = setup([pluginStatus({ id: "alpha" })]);
+		let starts = 0;
+		let stopped = 0;
+		fromScript("alpha", () =>
+			runtime.define("alpha", () => {
+				starts += 1;
+				return {
+					ping: () => starts,
+					stop: () => {
+						stopped += 1;
+					},
+				};
+			}),
+		);
+		expect(runtime.call("alpha", "ping")).toBe(1);
+		applyAgentStatus([pluginStatus({ id: "alpha", state: "disabled" })]);
+		expect(stopped).toBe(1);
+		expect(runtime.call("alpha", "ping")).toBeUndefined();
+		applyAgentStatus([pluginStatus({ id: "alpha", state: "disabled" })]);
+		expect(stopped).toBe(1);
+		expect(starts).toBe(1);
+		expect(runtime.call("alpha", "ping")).toBeUndefined();
+	});
+
+	test("re-runs the factory when the plugin is enabled again on this page", () => {
+		const { runtime, fromScript, applyAgentStatus } = setup([pluginStatus({ id: "alpha" })]);
+		let starts = 0;
+		fromScript("alpha", () =>
+			runtime.define("alpha", () => {
+				starts += 1;
+				return { ping: () => starts, stop: () => undefined };
+			}),
+		);
+		applyAgentStatus([pluginStatus({ id: "alpha", state: "disabled" })]);
+		expect(runtime.call("alpha", "ping")).toBeUndefined();
+		applyAgentStatus([pluginStatus({ id: "alpha", state: "active" })]);
+		expect(starts).toBe(2);
+		expect(runtime.call("alpha", "ping")).toBe(2);
+	});
+
+	test("does not double-start a plugin that has no stop() when it is re-enabled", () => {
+		const { runtime, fromScript, applyAgentStatus, log } = setup([pluginStatus({ id: "alpha" })]);
+		let starts = 0;
+		fromScript("alpha", () =>
+			runtime.define("alpha", () => {
+				starts += 1;
+				return { ping: () => starts };
+			}),
+		);
+		applyAgentStatus([pluginStatus({ id: "alpha", state: "disabled" })]);
+		expect(log.lines.some((line) => line.includes('plugin "alpha" has no stop()'))).toBe(true);
+		expect(runtime.call("alpha", "ping")).toBe(1);
+		applyAgentStatus([pluginStatus({ id: "alpha", state: "active" })]);
+		expect(starts).toBe(1);
+		expect(runtime.call("alpha", "ping")).toBe(1);
+	});
+
+	test("an empty status list does not stop loaded plugins", () => {
+		const { runtime, fromScript, applyAgentStatus } = setup([pluginStatus({ id: "alpha" })]);
+		fromScript("alpha", () => runtime.define("alpha", () => ({ ping: () => "ok", stop: () => undefined })));
+		applyAgentStatus([]);
+		expect(runtime.call("alpha", "ping")).toBe("ok");
 	});
 });

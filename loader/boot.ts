@@ -100,6 +100,7 @@ export function boot(options: BootOptions = {}): BetterGrokBotRuntime | undefine
 		const status = await bridge.request("status.get", {});
 		store.setStatus(status);
 		services.applyStatus(status);
+		loaded.applyAgentStatus(status.plugins);
 	};
 
 	// The section is built lazily (first Settings render), after `loaded` exists.
@@ -132,7 +133,7 @@ export function boot(options: BootOptions = {}): BetterGrokBotRuntime | undefine
 	const brandActive = manifest.plugins.some((plugin) => plugin.id === "bgb-brand" && plugin.state === "active");
 	styleManager.inject(brandActive ? [{ kind: "core", id: "bgb-brand", css: BRAND_CSS }, ...styles] : styles);
 	migrateGrokModsStorage(getLocalStorage(), log);
-	wireBridge({ bridge, store, services, styles: styleManager, manifest, refreshStatus, reload, log });
+	wireBridge({ bridge, store, services, styles: styleManager, manifest, refreshStatus, reload, log, onStatus: (status) => loaded.applyAgentStatus(status.plugins) });
 	bridge.onSidebarRequest(loaded.executeSidebar);
 	bridge.start();
 

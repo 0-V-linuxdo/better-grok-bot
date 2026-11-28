@@ -7,6 +7,7 @@ import {
 	createSidebarFolders,
 	emptySidebarSpace,
 	insertNewFolderButton,
+	isCollapsedRail,
 	markFolderDropTarget,
 	mountFolderCreateControl,
 	NEW_FOLDER_BUTTON_CLASS,
@@ -953,6 +954,10 @@ describe("insertFoldersBar", () => {
 		const button = bar.querySelector(`.${NEW_FOLDER_BUTTON_CLASS}`) as HTMLButtonElement;
 		expect(button.getAttribute("aria-label")).toBe("New folder");
 		expect(button.querySelector("[data-icon-name='plus']")).not.toBeNull();
+		expect(insertNewFolderButton(aside, () => {})).toBeNull();
+		expect(isCollapsedRail(aside)).toBe(false);
+		expect(aside.querySelector(".sand-agents-sidebar__rail-new .bgb-sidebar-folders__new")).toBeNull();
+		expect(aside.querySelector(".sand-agents-sidebar__rail-actions .bgb-sidebar-folders__new")).toBeNull();
 		button.click();
 		expect(created).toEqual([1]);
 	});
@@ -965,6 +970,11 @@ describe("insertFoldersBar", () => {
 		expect(css).toContain("letter-spacing: 0.02em");
 		expect(css).toContain("background: var(--cursor-bg-editor, #161616)");
 		expect(css).toContain("[data-bgb-renaming]");
+		expect(css).toContain('[data-section-id="__agents__"]::before');
+		expect(css).toContain("stroke-dasharray");
+		expect(css).toContain(":has(.sand-agents-sidebar__rail-new)");
+		expect(css).toContain(":has(.sand-agents-sidebar__rail-actions)");
+		expect(css).toContain(":has(.sand-agents-section__rail-divider)");
 		expect(css).toContain(".bgb-sidebar-folders__bar .bgb-sidebar-folders__new {\n	appearance: none;\n	display: inline-flex;\n	align-items: center;\n	justify-content: center;\n	flex-shrink: 0;\n	width: 16px;\n	height: 16px;");
 	});
 
@@ -1002,15 +1012,31 @@ describe("insertNewFolderButton", () => {
 		expect(aside.querySelector(`.${NEW_FOLDER_BUTTON_CLASS}`)).toBeNull();
 	});
 
-	test("places New folder in the collapsed rail actions when those exist", () => {
-		document.body.innerHTML = `<aside class="sand-agents-sidebar"><div class="sand-agents-sidebar__header"><div class="sand-agents-sidebar__rail-actions"><button aria-label="Search" class="sand-kit-icon-button"><span class="sand-kit-icon"><i class="cursor-icon" data-icon-name="search"></i></span></button><button aria-label="New Bot" class="sand-kit-icon-button"><span class="sand-kit-icon"><i class="cursor-icon" data-icon-name="plus"></i></span></button></div></div><button data-agent-id="bot">Bot</button></aside>`;
+	test("places New folder in the collapsed rail-new host, left of New Bot, and strips a leftover Folders bar", () => {
+		document.body.innerHTML = `<aside class="sand-agents-sidebar"><div class="sand-agents-sidebar__header"><div class="sand-agents-sidebar__new-actions"><button aria-label="Search" class="sand-kit-icon-button"><span class="sand-kit-icon"><i class="cursor-icon" data-icon-name="search"></i></span></button><button aria-label="New Bot" class="sand-kit-icon-button"><span class="sand-kit-icon"><i class="cursor-icon" data-icon-name="plus"></i></span></button></div></div><div class="sand-agents-sidebar__rail-new"><button aria-label="Collapse sidebar" class="sand-kit-icon-button sand-agents-sidebar__collapse"><span class="sand-kit-icon"><i class="cursor-icon" data-icon-name="layout-sidebar-left"></i></span></button><button aria-label="New Bot" class="sand-kit-icon-button"><span class="sand-kit-icon"><i class="cursor-icon" data-icon-name="plus"></i></span></button></div><div class="ui-scroll-area__content"><div class="bgb-sidebar-folders__bar"><span class="bgb-sidebar-folders__bar-label">Folders</span><button class="bgb-sidebar-folders__new" aria-label="New folder">+</button></div><div class="sand-agents-list__rows"><button data-agent-id="bot">Bot</button></div></div></aside>`;
 		const aside = document.querySelector("aside") as HTMLElement;
-		const button = insertNewFolderButton(aside, () => {});
+		expect(isCollapsedRail(aside)).toBe(true);
+		const button = mountFolderCreateControl(aside, () => {});
+		const rail = aside.querySelector(".sand-agents-sidebar__rail-new") as HTMLElement;
+		expect(button).not.toBeNull();
+		expect(button?.parentElement).toBe(rail);
+		expect(button?.getAttribute("aria-label")).toBe("New folder");
+		expect(button?.nextElementSibling?.getAttribute("aria-label")).toBe("New Bot");
+		expect(button?.querySelector("[data-icon-name='folder-plus']")).not.toBeNull();
+		expect(aside.querySelector(`.${FOLDERS_BAR_CLASS}`)).toBeNull();
+		expect(insertNewFolderButton(aside, () => {}) === button).toBe(true);
+	});
+
+	test("falls back to rail-actions in selection mode", () => {
+		document.body.innerHTML = `<aside class="sand-agents-sidebar"><div class="sand-agents-sidebar__header"><div class="sand-agents-sidebar__rail-actions"><button aria-label="Delete" class="sand-kit-icon-button"><span class="sand-kit-icon"><i class="cursor-icon" data-icon-name="trash"></i></span></button></div></div><div class="ui-scroll-area__content"><div class="sand-agents-list__rows"><button data-agent-id="bot">Bot</button></div></div></aside>`;
+		const aside = document.querySelector("aside") as HTMLElement;
+		expect(isCollapsedRail(aside)).toBe(true);
+		const button = mountFolderCreateControl(aside, () => {});
 		const rail = aside.querySelector(".sand-agents-sidebar__rail-actions") as HTMLElement;
 		expect(button).not.toBeNull();
 		expect(button?.parentElement).toBe(rail);
-		expect(button?.nextElementSibling?.getAttribute("aria-label")).toBe("Search");
 		expect(button?.querySelector("[data-icon-name='folder-plus']")).not.toBeNull();
+		expect(aside.querySelector(`.${FOLDERS_BAR_CLASS}`)).toBeNull();
 	});
 });
 

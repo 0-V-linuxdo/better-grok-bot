@@ -1,4 +1,4 @@
-import type { BuildManifest, PluginLogger, WelcomeFrame } from "../sdk/index.ts";
+import type { AgentStatus, BuildManifest, PluginLogger, WelcomeFrame } from "../sdk/index.ts";
 import type { BridgeClient } from "./bridge-client.ts";
 import { describeError } from "./logger.ts";
 import type { ServicesClient } from "./services.ts";
@@ -15,6 +15,8 @@ export interface WiringOptions {
 	refreshStatus(): Promise<void>;
 	reload(): void;
 	log: PluginLogger;
+	/** After store/services see a live `status.changed`, stop or restart plugins for this page. */
+	onStatus?(status: AgentStatus): void;
 }
 
 /**
@@ -51,6 +53,7 @@ export function wireBridge(options: WiringOptions): void {
 	bridge.on("status.changed", (status) => {
 		store.setStatus(status);
 		services.applyStatus(status);
+		options.onStatus?.(status);
 	});
 	bridge.on("build.started", () => store.setBuilding(true));
 	bridge.on("build.finished", (finished) => {

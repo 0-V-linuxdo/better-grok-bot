@@ -17,7 +17,7 @@ export default definePlugin({
 	id: "sidebar-folders",
 	name: "Sidebar Folders",
 	description: "Folders in the sidebar. New folder is a + on the Folders bar; create, rename, delete, drag bots in and out.",
-	version: "0.2.9",
+	version: "0.2.11",
 	apiVersion: 1,
 	runtime: "runtime.ts",
 	styles: "styles.css",

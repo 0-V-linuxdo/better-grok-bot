@@ -152,6 +152,8 @@ describe("theme rows and confirmations", () => {
 test("plugin category tabs follow Void++: always Favorites/Recent/All, tags only when a plugin has them", () => {
 	expect(pluginTags("push-to-talk")).toEqual(["media"]);
 	expect(pluginTags("vpp-no-share-link")).toEqual(["declutter", "privacy"]);
+	expect(pluginTags("vpp-message-stars")).toEqual(["messages"]);
+	expect(pluginTags("vpp-custom-sidebar-identity")).toEqual(["appearance"]);
 	expect(pluginTags("unknown-community")).toEqual([]);
 	expect(visibleCategoryTabs(["push-to-talk", "community-one"]).map((tab) => tab.label)).toEqual([
 		"Favorites",

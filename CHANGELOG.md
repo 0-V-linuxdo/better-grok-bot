@@ -6,7 +6,22 @@ All notable changes to Better Grok Bot are documented here.
 
 ### Fixed
 
+- Weekly Usage **0.1.8**: the official composer trailing cluster is `pointer-events: none`; the ring sits in a real box with `pointer-events: auto` so hover and click work (no `display: contents`, which can inherit the none).
+
+- Loader: `applyAgentStatus()` calls a plugin's `stop()` when it is no longer active and can start it again on this page without a reload (an empty status list is ignored). Settings catalog tags `vpp-message-stars` as Messages and `vpp-custom-sidebar-identity` as Appearance.
+
+- Sidebar Folders **0.2.11**: in the official 88px collapsed rail, New folder is an icon in `__rail-new` (or `__rail-actions` while selecting) instead of a labeled FOLDERS bar that overflowed the rail and gapped the bot list. Sidebar Chrome **0.1.4**: hide the compact-sidebar control only in the expanded header, so the rail's expand button stays visible.
+
+- Weekly Usage **0.1.6**: the composer ring stays mounted when `sandUsagePercent` is empty (waiting ring, click still opens Usage by date). Usage by date is a native `<dialog>` on the top layer, still in the React tree — close (×, backdrop, Escape) unmounts it instead of leaving a body-reparented overlay stuck on screen. Hero artwork no longer shows the removed sidebar usage bar above Connect Apps.
+
+- Weekly Usage **0.1.5**: click the composer ring to open Void++’s “Usage by date” dialog — a local 7+ day Used bar chart with optional repair if a week reset wiped the day. Daily recording is on by default. The 0.1.4 ring tones and portaled WeekBlock hover are unchanged.
+
+- Weekly Usage **0.1.4**: composer ring uses `--fg-primary` (warning ≥70% `--fg-warning`, danger ≥90% `--fg-danger`, track at 35% currentcolor). The WeekBlock hover panel (`N% used` + live `Resets in …`) is portaled to `document.body` so the composer’s `overflow: hidden` cannot clip it.
+
+- Sidebar Folders **0.2.10**: Unassigned shows a dashed folder outline (same 16px size, color, and alignment as real folders) instead of a chevron-only row. Unassigned bots stay un-indented.
+
 - Settings **1.1.2**: capture Button via `style:<ident>.sm` when General no longer uses `body2` (Grok Bot 1.3.0). BGB's own buttons use `textStyles.body2 ?? textStyles.sm`.
+- Chat Search **0.1.11**: match-counter classNames accept `.xs` (1.3.0) as well as `.label`.
 - Settings → Plugins: Favorites/All used Userscript++ chips; they now match Void++ PluginsTab underline tabs, with the full Void++ set (Favorites, Recent, All, plus Composer/Messages/Chats/Media/Navigation/Notifications/Appearance/Declutter/Privacy/Developer when a listed plugin has that tag). Plugins, Themes, and Better Grok Bot panes use the official settings `ui-scroll-area` overlay thumb (`--scrollbar-size: 6px`, `--ui-scrollbar-gutter: 0px`) instead of a native overflow scroller, and no longer force a narrower settings dialog (`100vw - 40px`). The Plugins category tab row scrolls horizontally when the labels overflow, instead of wrapping to a second line.
 - Settings shell first-paints a tab requested via `sessionStorage` `bgb:open-settings-tab`. If that pane cannot render yet (Settings primitives not captured), it keeps native General mounted so capture can run, then swaps once `renderPane` returns. The request sticks across remounts for 2.5s and is not cleared by re-selecting the same tab.
 - Settings **1.1.1**: `header-label` retargeted for Grok Bot 1.1.0 (`Ne=u._(i.label)` instead of `._(r.label)`). Nav labels capture the minified object ident instead of hardcoding `e`.
@@ -43,7 +58,6 @@ All notable changes to Better Grok Bot are documented here.
 - Setup undo that cannot finish records `setupResidual` and exits 1 (never a green summary). Update pending stores the watchdog pid; `bgb doctor` fails if that pid is gone and `/health` is not the new version — it does not swap `bin/`.
 - Sidebar Folders: dragging a multi-selected set of bots into a folder moves the whole set (native drop only moved the row under the pointer). Folder headers are valid drop targets.
 - Sidebar Folders: when the computer has no sections store (Grok Bot's `getHostSidebarSections` rejects), answer an empty list instead of throwing — throwing left the native cache at `null` and hid every folder UI. Bot context-menu New folder no longer requires the `grok_bot_multiplayer` flag.
-- macOS: re-export `VITE_DEV_SERVER_URL` at login from a `/bin/launchctl setenv` LaunchAgent (`io.github.unravl.bettergrokbot.hook`) instead of waiting for the compiled `bgb agent` binary. After reboot the variable is wiped, and the agent can take minutes to reach `reexportHook` — Grok Bot opened from the Dock in that window was vanilla. `bgb login` now setenv's itself too.
 
 ### Added
 
@@ -53,6 +67,7 @@ All notable changes to Better Grok Bot are documented here.
 
 ### Changed
 
+- macOS no longer `launchctl setenv`s `VITE_DEV_SERVER_URL` for the whole GUI session (that made T3 Code and other Electron apps start in “dev” mode). Setup writes `~/Applications/Better Grok Bot.app`, which `open --env`s only Grok Bot; `bgb login` / `bgb restart` pass the same `--env`. The old `io.github.unravl.bettergrokbot.hook` LaunchAgent is removed, and a leftover session value this install owns is unset.
 - Chat Search header control clones the sidebar island Search (icon-only magnifier), not Share's labeled pill. The find bar uses the app's elevated surface and hairline border instead of the violet–cyan gradient.
 - Removed the "Better Grok Bot" title from the top of the agents sidebar (window title and in-app name strings stay).
 - Weekly Usage hover is Void++'s WeekBlock panel (100ms delay, `12% used` + live `Resets in 1d …` countdown), not a native `title` tooltip.

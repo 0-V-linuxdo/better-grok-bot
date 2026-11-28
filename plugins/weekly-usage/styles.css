@@ -1,6 +1,10 @@
 /* Void++ UsageDisplay ring in the composer trailing cluster.
  * Hover is the WeekBlock panel (not a native title): 100ms delay, top + 8px. */
 
+.sand-prompt-actions-trailing {
+	overflow: visible;
+}
+
 .sand-prompt-actions-trailing .bgb-weekly-usage {
 	position: relative;
 	display: inline-flex;
@@ -14,8 +18,10 @@
 	border: 0;
 	border-radius: 9999px;
 	background: transparent;
-	color: var(--cursor-text-secondary, var(--sand-text-secondary, #c9c9d1));
+	color: var(--fg-primary, var(--cursor-text-primary, var(--sand-text-primary, #f5f5f5)));
+	overflow: visible;
 	cursor: pointer;
+	pointer-events: auto;
 	user-select: none;
 	appearance: none;
 	-webkit-appearance: none;
@@ -30,6 +36,22 @@
 .sand-prompt-actions-trailing .bgb-weekly-usage:focus-visible {
 	outline: 2px solid var(--sand-border-focus-primary, #1884fc);
 	outline-offset: 1px;
+}
+
+/* Void++ expands the trigger when showPercent paints a label beside the ring. */
+.sand-prompt-actions-trailing .bgb-weekly-usage--labeled {
+	width: auto;
+	min-width: 28px;
+	padding-inline: 0.5rem;
+	gap: 0.25rem;
+}
+
+.bgb-weekly-usage__label {
+	font-size: 0.875rem;
+	font-weight: 500;
+	font-variant-numeric: tabular-nums;
+	line-height: 1;
+	white-space: nowrap;
 }
 
 .bgb-weekly-usage__ring {
@@ -51,22 +73,20 @@
 }
 
 .bgb-weekly-usage[data-tone="warning"] {
-	color: var(--cursor-text-orange-primary, var(--sand-text-orange-primary, #f59e0b));
+	color: var(--fg-warning, var(--cursor-text-orange-primary, var(--sand-text-orange-primary, #f59e0b)));
 }
 
 .bgb-weekly-usage[data-tone="danger"] {
-	color: var(--cursor-text-red-primary, var(--sand-text-red-primary, #ef4444));
+	color: var(--fg-danger, var(--cursor-text-red-primary, var(--sand-text-red-primary, #ef4444)));
 }
 
 .bgb-weekly-usage[data-tone="waiting"] {
 	opacity: 0.6;
 }
 
-/* Void++ .void-ud-panel inside Grok's tooltip chrome. */
+/* Void++ .void-ud-panel; portaled to document.body and positioned in runtime (fixed, top + 8px). */
 .bgb-weekly-usage__panel {
-	position: absolute;
-	right: 0;
-	bottom: calc(100% + 8px);
+	position: fixed;
 	z-index: var(--ui-portal-layer-z-index-tooltip, 100000);
 	box-sizing: border-box;
 	display: flex;
@@ -98,4 +118,342 @@
 	font-size: 0.75rem;
 	font-variant-numeric: tabular-nums;
 	color: var(--sand-text-secondary, var(--cursor-text-secondary, #c9c9d1));
+}
+
+/* Click-opens Void++ “Usage by date” as a native <dialog> on the top layer.
+   Stay in the React tree (do not reparent to document.body) so close events and unmount work.
+   Do not use display:contents: the official actions row is pointer-events:none, and
+   contents wrappers can inherit that, so the ring stops receiving hover and click.
+   Official send/voice work because they sit in a real pointer-events:auto box. */
+.bgb-weekly-usage-wrap {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: none;
+	position: relative;
+	z-index: 1;
+	pointer-events: auto;
+}
+
+.bgb-weekly-usage__dialog-root {
+	position: fixed;
+	inset: 0;
+	z-index: var(--ui-portal-layer-z-index-modal, 100001);
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	max-height: none;
+	margin: 0;
+	padding: 24px;
+	border: none;
+	background: rgb(0 0 0 / 0.45);
+	box-sizing: border-box;
+}
+
+.bgb-weekly-usage__dialog-root::backdrop {
+	background: transparent;
+}
+
+.bgb-weekly-usage__dialog {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	width: min(28rem, 100%);
+	max-height: min(36rem, 100%);
+	padding: 1rem 1.1rem 1.1rem;
+	border: 1px solid var(--sand-border-secondary-translucent, rgb(245 245 245 / 0.1));
+	border-radius: var(--cursor-radius-xl, 14px);
+	background: var(--sand-bg-elevated, var(--cursor-bg-elevated, #1f1f1f));
+	box-shadow: var(--sand-shadow-popover, var(--cursor-box-shadow-popup, 0 16px 40px rgb(0 0 0 / 0.45)));
+	color: var(--sand-text-primary, var(--cursor-text-primary, #f5f5f5));
+	overflow: auto;
+}
+
+.bgb-weekly-usage__dialog-header {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 0.75rem;
+}
+
+.bgb-weekly-usage__dialog-heading {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+	min-width: 0;
+}
+
+.bgb-weekly-usage__dialog-title {
+	margin: 0;
+	font-size: 1rem;
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+.bgb-weekly-usage__dialog-subtitle,
+.bgb-weekly-usage__note,
+.bgb-weekly-usage__toggle-hint,
+.bgb-weekly-usage__formula-label,
+.bgb-weekly-usage__formula-op,
+.bgb-weekly-usage__formula-caption,
+.bgb-weekly-usage__repair-hint {
+	margin: 0;
+	font-size: 0.75rem;
+	line-height: 1.4;
+	color: var(--sand-text-secondary, var(--cursor-text-secondary, #c9c9d1));
+}
+
+.bgb-weekly-usage__dialog-close {
+	flex: none;
+	width: 28px;
+	height: 28px;
+	margin: -4px -4px 0 0;
+	padding: 0;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: inherit;
+	font-size: 1.15rem;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.bgb-weekly-usage__dialog-close:hover {
+	background: var(--sand-bg-hover, var(--cursor-bg-hover, rgb(245 245 245 / 0.06)));
+}
+
+.bgb-weekly-usage__toggle {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+	width: 100%;
+}
+
+.bgb-weekly-usage__toggle-title {
+	font-size: 0.875rem;
+	font-weight: 500;
+}
+
+.bgb-weekly-usage__switch {
+	flex: none;
+	width: 36px;
+	height: 20px;
+	padding: 0;
+	border: 0;
+	border-radius: 999px;
+	background: color-mix(in srgb, currentcolor 22%, transparent);
+	position: relative;
+	cursor: pointer;
+	appearance: none;
+}
+
+.bgb-weekly-usage__switch::after {
+	content: "";
+	position: absolute;
+	top: 2px;
+	left: 2px;
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	background: var(--sand-text-primary, #f5f5f5);
+	transition: transform 0.15s ease;
+}
+
+.bgb-weekly-usage__switch[aria-checked="true"] {
+	background: var(--sand-text-blue-primary, var(--cursor-text-blue-primary, #4d9fff));
+}
+
+.bgb-weekly-usage__switch[aria-checked="true"]::after {
+	transform: translateX(16px);
+}
+
+.bgb-weekly-usage__history {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	min-width: 0;
+	min-height: 0;
+}
+
+.bgb-weekly-usage__chart {
+	display: flex;
+	align-items: stretch;
+	gap: 0.35rem;
+	min-height: 0;
+	min-width: 0;
+	width: 100%;
+	overflow-x: auto;
+	overflow-anchor: none;
+	height: 9.25rem;
+	outline: none;
+}
+
+.bgb-weekly-usage__bar {
+	flex: 1 0 2.5rem;
+	min-width: 2.5rem;
+	height: 100%;
+	padding: 0.25rem 0.15rem 0.2rem;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 0.3rem;
+	border: 0;
+	background: transparent;
+	font: inherit;
+	border-radius: 0.5rem;
+	color: inherit;
+	cursor: pointer;
+}
+
+.bgb-weekly-usage__bar:hover,
+.bgb-weekly-usage__bar--on {
+	background: var(--sand-bg-hover, var(--cursor-bg-hover, rgb(245 245 245 / 0.06)));
+}
+
+.bgb-weekly-usage__bar-track {
+	display: flex;
+	flex: 1;
+	align-items: flex-end;
+	justify-content: center;
+	width: 100%;
+	min-height: 0;
+}
+
+.bgb-weekly-usage__bar-fill {
+	width: 1.1rem;
+	min-height: 2px;
+	border-radius: 4px 4px 0 0;
+	background: color-mix(in srgb, var(--fg-primary, var(--cursor-text-primary, #f5f5f5)) 45%, transparent);
+}
+
+.bgb-weekly-usage__bar--on .bgb-weekly-usage__bar-fill {
+	background: var(--fg-primary, var(--cursor-text-primary, var(--sand-text-primary, #f5f5f5)));
+}
+
+.bgb-weekly-usage__bar--empty .bgb-weekly-usage__bar-fill {
+	background: var(--sand-border-secondary, rgb(245 245 245 / 0.16));
+}
+
+.bgb-weekly-usage__bar-value,
+.bgb-weekly-usage__bar-label {
+	font-size: 0.6875rem;
+	line-height: 1;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.bgb-weekly-usage__bar-value {
+	font-weight: 550;
+	min-height: 0.6875rem;
+	opacity: 0.85;
+}
+
+.bgb-weekly-usage__bar--empty .bgb-weekly-usage__bar-value {
+	opacity: 0;
+}
+
+.bgb-weekly-usage__bar--on .bgb-weekly-usage__bar-value,
+.bgb-weekly-usage__bar--on .bgb-weekly-usage__bar-label {
+	opacity: 1;
+	font-weight: 550;
+}
+
+.bgb-weekly-usage__bar-label {
+	opacity: 0.7;
+}
+
+.bgb-weekly-usage__detail {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+	padding-top: 0.5rem;
+	border-top: 1px solid color-mix(in srgb, currentcolor 16%, transparent);
+}
+
+.bgb-weekly-usage__detail-title {
+	font-size: 0.875rem;
+	font-weight: 600;
+}
+
+.bgb-weekly-usage__formula {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.5rem;
+	width: max-content;
+	max-width: 100%;
+	font-variant-numeric: tabular-nums;
+}
+
+.bgb-weekly-usage__formula-term,
+.bgb-weekly-usage__formula-op-col {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	min-width: 0;
+}
+
+.bgb-weekly-usage__formula-label,
+.bgb-weekly-usage__formula-value,
+.bgb-weekly-usage__formula-op {
+	display: block;
+	width: 100%;
+	text-align: center;
+	font-size: 0.875rem;
+	line-height: 1.2;
+}
+
+.bgb-weekly-usage__formula-value {
+	font-weight: 550;
+	color: var(--sand-text-primary, var(--cursor-text-primary, #f5f5f5));
+}
+
+.bgb-weekly-usage__formula-caption {
+	font-variant-numeric: tabular-nums;
+	letter-spacing: -0.02em;
+}
+
+.bgb-weekly-usage__repair {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+	width: 100%;
+}
+
+.bgb-weekly-usage__repair-row {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.bgb-weekly-usage__repair-input {
+	width: 5.5rem;
+	box-sizing: border-box;
+	padding: 0.25rem 0.4rem;
+	border: 1px solid var(--sand-border-secondary-translucent, rgb(245 245 245 / 0.16));
+	border-radius: 8px;
+	background: var(--cursor-bg-editor, var(--sand-bg-primary, #141414));
+	color: inherit;
+	font: inherit;
+}
+
+.bgb-weekly-usage__repair-apply {
+	padding: 0.25rem 0.65rem;
+	border: 1px solid var(--sand-border-secondary-translucent, rgb(245 245 245 / 0.16));
+	border-radius: 8px;
+	background: var(--sand-bg-hover, var(--cursor-bg-hover, rgb(245 245 245 / 0.06)));
+	color: inherit;
+	font: inherit;
+	font-size: 0.8125rem;
+	cursor: pointer;
+}
+
+.bgb-weekly-usage__repair-apply:disabled {
+	opacity: 0.45;
+	cursor: default;
 }

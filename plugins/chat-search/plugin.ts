@@ -13,7 +13,7 @@ export default definePlugin({
 	id: "chat-search",
 	name: "Chat Search",
 	description: "Search the current bot conversation, including earlier history, using the app's native finder and highlighted match navigation.",
-	version: "0.1.10",
+	version: "0.1.11",
 	apiVersion: 1,
 	runtime: "runtime.ts",
 	styles: "styles.css",
@@ -49,9 +49,10 @@ export default definePlugin({
 		},
 		{
 			// The native counter renders "1/3"; the search pill reads "1 of 3" (also what screen readers announce).
+			// ≤1.2.x: classNames are `(counter, label, empty)`. 1.3.0: `(counter, xs, empty)`.
 			id: "match-counter-wording",
 			file: ENTRY_CHUNK,
-			find: /(\.\.\.\i\(\i\.counter,\i\.label,\i===0&&\i\.counterEmpty\),children:\[\i,)`\/`(,\i\])/,
+			find: /(\.\.\.\i\(\i\.counter,(?:\i\.label|\i\.xs),\i===0&&\i\.counterEmpty\),children:\[\i,)`\/`(,\i\])/,
 			replace: '$1" of "$2',
 			expect: 1,
 		},

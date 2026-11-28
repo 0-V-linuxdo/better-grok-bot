@@ -34,7 +34,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/hero.svg" width="100%" alt="Illustration, not a screenshot: a dark Grok Bot window with Better Grok Bot's sidebar folders, weekly usage bar, docked voice controls, chat search and settings rows">
+  <img src="docs/assets/hero.svg" width="100%" alt="Illustration, not a screenshot: a dark Grok Bot window with Better Grok Bot's sidebar folders, weekly usage ring, docked voice controls, chat search and settings rows">
 </p>
 
 BGB is one command-line program, `bgb`, plus a small background agent. Install it once, then open Grok Bot the way
@@ -61,7 +61,7 @@ you always do: BGB loads its plugins and themes into the app and adds a **Better
 |---|---|---|---|
 | <img src="docs/assets/icons/folders.svg" width="40" alt=""> | **Sidebar folders** | Create, rename and delete folders, drag bots in and out, and reorder bots inside a folder. BGB keeps its own copy of the folders when the app has nowhere to store them. | Sidebar: bot and folder menus, drag and drop |
 | <img src="docs/assets/icons/search.svg" width="40" alt=""> | **Chat search** | Searches the current bot conversation with the app's own finder, loading earlier history as it goes, and jumps between highlighted matches. | Chat header → **Search** |
-| <img src="docs/assets/icons/usage.svg" width="40" alt=""> | **Weekly usage bar** | Your weekly usage as a progress bar with the days until it resets, from the same data as Settings → Usage. Hidden for plans without a weekly pool. | Sidebar, above Connect Apps |
+| <img src="docs/assets/icons/usage.svg" width="40" alt=""> | **Weekly usage ring** | Your weekly usage as a ring in the composer, with a hover panel showing percent used and a live reset countdown. Click opens a local daily Used chart. Hidden for plans without a weekly pool. | Composer, left of Send / voice |
 | <img src="docs/assets/icons/instructions.svg" width="40" alt=""> | **Bot instructions** | An **Instructions** editor for bots you own or manage (saved as the bot's description). **Cmd/Ctrl+Enter** saves, **Escape** cancels. | Bot info pane → Overview |
 
 ### Platform
@@ -133,7 +133,7 @@ Grok Bot release, and a scheduled canary re-tests every new Grok Bot version. Se
 ```mermaid
 flowchart LR
     app["Grok Bot app<br/>signed, never modified"]
-    env["VITE_DEV_SERVER_URL<br/>set by bgb setup"]
+    env["VITE_DEV_SERVER_URL<br/>only in Grok Bot's process"]
     subgraph renderer["BGB's private patched renderer copy"]
         loader["BetterGrokBot loader"]
         hooks["Core hooks"]
@@ -146,7 +146,7 @@ flowchart LR
     keys["Key helper:<br/>background key, ducking"]
     mcp["MCP servers"]
 
-    app -- "reads at launch" --> env
+    app -- "reads at its own launch" --> env
     env -- "loads the interface from" --> renderer
     loader --> hooks
     loader --> plugins
@@ -171,22 +171,21 @@ connects MCP servers. When Grok Bot updates, the agent rebuilds for the new vers
 |---|---|---|---|
 | Data folder (`DATA`) | `~/Library/Application Support/BetterGrokBot` | `%LOCALAPPDATA%\BetterGrokBot` | `~/.local/share/BetterGrokBot` |
 | `bgb` command | `~/.local/bin/bgb` (link) | `DATA\bin` added to your user `Path` | `~/.local/bin/bgb` (link) |
-| How Grok Bot finds BGB | `launchctl setenv VITE_DEV_SERVER_URL …` (LaunchAgent `io.github.unravl.bettergrokbot.hook` re-exports it at login) | user environment variable `VITE_DEV_SERVER_URL` | a copy of `grok-bot.desktop` in `~/.local/share/applications` that sets the variable |
+| How Grok Bot finds BGB | `open --env VITE_DEV_SERVER_URL=…` (wrapper `~/Applications/Better Grok Bot.app`; login/`bgb restart` also pass `--env`) | user environment variable `VITE_DEV_SERVER_URL` | a copy of `grok-bot.desktop` in `~/.local/share/applications` that sets the variable |
 | Background agent | LaunchAgent `io.github.unravl.bettergrokbot.agent` | started at login (Run key `BetterGrokBot`) | started at login (`~/.config/autostart/better-grok-bot.desktop`) |
 | Login item | LaunchAgent `io.github.unravl.bettergrokbot.login` | the same Run key | the same autostart entry |
 
 `BGB_DATA_DIR` (or `bgb --data-dir <path>`) moves the data folder.
 
-On macOS and Windows the variable is set for your whole user session, so another Electron app that also
+On Windows the variable is set for your whole user session, so another Electron app that also
 reads `VITE_DEV_SERVER_URL` would try to load BGB's page. `bgb doctor` lists installed apps that read it.
 
-On macOS, `launchctl setenv` does not survive a reboot. A tiny LaunchAgent
-(`io.github.unravl.bettergrokbot.hook`) runs `/bin/launchctl setenv` at login so Grok Bot
-opened from the Dock picks up BGB immediately. The agent also re-exports the variable as it
-starts, but the compiled `bgb` binary can take minutes to boot after a reboot — waiting on
-it leaves a window where Grok Bot launches vanilla. If a window still started without BGB,
-`bgb restart` reloads it; BGB's own "Open Grok Bot at login" setting opens the app after the
-hook is exported.
+On macOS the URL is passed only into Grok Bot (`open --env`), never via `launchctl setenv`. Other
+Electron apps (T3 Code, Cursor, …) therefore keep their own meaning of `VITE_DEV_SERVER_URL`.
+`~/Applications/Better Grok Bot.app` launches Grok Bot with the URL; `bgb login` / `bgb restart`
+do the same. The Dock tile for `/Applications/Grok Bot.app` itself does not get the variable —
+pin the wrapper, or use “Open Grok Bot at login”. An older install's session-wide value is
+unset on `bgb setup` and when the agent starts.
 
 </details>
 
@@ -256,7 +255,7 @@ Exit codes: 0 ok, 1 error, 2 usage error, 3 `check` found failures.
 | <img src="docs/assets/icons/voice-dock.svg" width="40" alt=""> | **Voice Dock** `voice-dock` | Keep the voice-call controls in the sidebar footer, reachable from any bot. | |
 | <img src="docs/assets/icons/keepalive.svg" width="40" alt=""> | **Voice Keepalive** `voice-keepalive` | Reconnect voice calls when the line drops instead of hanging up (System → Keep-alive voice). | |
 | <img src="docs/assets/icons/mcp.svg" width="40" alt=""> | **Voice MCP servers** `voice-mcp` | Give voice calls tools from local or remote MCP servers (System → Voice MCP servers). | `mcp` |
-| <img src="docs/assets/icons/usage.svg" width="40" alt=""> | **Weekly Usage** `weekly-usage` | Show your weekly usage as a progress bar above Connect Apps in the sidebar. | |
+| <img src="docs/assets/icons/usage.svg" width="40" alt=""> | **Weekly Usage** `weekly-usage` | Show your weekly usage as a Void++-style ring in the composer trailing cluster. Hover shows percent used and a live “Resets in …” countdown; click opens the local “Usage by date” chart. | |
 
 Turn any of them off in Settings or with `bgb plugins disable <id>`. If a Grok Bot update breaks one of a
 plugin's patches, only that plugin is turned off for that version.

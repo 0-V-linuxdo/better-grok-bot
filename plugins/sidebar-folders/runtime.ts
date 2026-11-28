@@ -9,7 +9,7 @@
  *
  * Ordering: each section's `agentIds` array is the order; `orderSectionAgents` applies it for display and
  * `dropAgent` rewrites it on a drop. **New folder** sits on a Folders bar above the bot list (collapsed rail
- * keeps a `folder-plus` in `__rail-actions`). Creating a folder focuses rename. Right-clicking empty sidebar
+ * keeps a `folder-plus` in `__rail-new`, or `__rail-actions` while selecting). Creating a folder focuses rename. Right-clicking empty sidebar
  * space (including a folder's empty body) also offers New folder.
  */
 import { SidebarError, parseSidebarCommand, type PluginContext, type SidebarBot, type SidebarCommand, type SidebarFolder, type SidebarResult } from "@better-grok-bot/sdk";
@@ -314,9 +314,19 @@ function iconButton(
 	return button;
 }
 
-/** Icon-only New folder in the collapsed rail, left of Search. Expanded sidebars use {@link insertFoldersBar}. */
+/** Official compact sidebar: 88px icon rail. `__rail-new` (idle) and `__rail-actions` (selection) only mount when collapsed. Expanded-header `__new-actions` can remain in the DOM, clipped in the ~8px collapsed titlebar, so rail-host presence is the signal. */
+export function isCollapsedRail(aside: Element): boolean {
+	return (
+		aside.querySelector(".sand-agents-sidebar__rail-new") !== null ||
+		aside.querySelector(".sand-agents-sidebar__rail-actions") !== null
+	);
+}
+
+/** Icon-only New folder in the collapsed rail, left of New Bot (or Search). Expanded sidebars use {@link insertFoldersBar}. */
 export function insertNewFolderButton(aside: Element, onCreate: () => void): HTMLButtonElement | null {
-	const host = aside.querySelector(".sand-agents-sidebar__rail-actions");
+	const host =
+		aside.querySelector(".sand-agents-sidebar__rail-new") ??
+		aside.querySelector(".sand-agents-sidebar__rail-actions");
 	if (host === null) return null;
 	const existing = host.querySelector(`.${NEW_FOLDER_BUTTON_CLASS}`);
 	if (
@@ -332,8 +342,15 @@ export function insertNewFolderButton(aside: Element, onCreate: () => void): HTM
 		"button.sand-kit-icon-button, button[aria-label='Search'], button[aria-label='New Bot']",
 	);
 	const button = iconButton(document, template, "folder-plus", FOLDER_PLUS_GLYPH, onCreate);
+	const newBot =
+		host.querySelector("button[aria-label='New Bot']") ??
+		host.querySelector("button[aria-label='plus']") ??
+		[...host.querySelectorAll("button")].find(
+			(candidate) => candidate !== button && candidate.querySelector("[data-icon-name='plus']") !== null,
+		);
 	const search = host.querySelector("button[aria-label='Search']");
-	if (search !== null && search !== button) search.before(button);
+	const before = newBot ?? search;
+	if (before != null && before !== button) before.before(button);
 	else host.prepend(button);
 	return button;
 }
@@ -372,10 +389,8 @@ export function insertFoldersBar(aside: Element, onCreate: () => void): HTMLElem
 
 /** Expanded list: Folders bar. Collapsed rail: header `folder-plus`. Strips a leftover header-actions clone. */
 export function mountFolderCreateControl(aside: Element, onCreate: () => void): HTMLElement | null {
-	const rail = aside.querySelector(".sand-agents-sidebar__rail-actions");
-	const expanded = aside.querySelector(".sand-agents-sidebar__new-actions");
 	for (const extra of aside.querySelectorAll(`.sand-agents-sidebar__header .${NEW_FOLDER_BUTTON_CLASS}`)) extra.remove();
-	if (rail !== null && expanded === null) {
+	if (isCollapsedRail(aside)) {
 		aside.querySelector(`.${FOLDERS_BAR_CLASS}`)?.remove();
 		return insertNewFolderButton(aside, onCreate);
 	}

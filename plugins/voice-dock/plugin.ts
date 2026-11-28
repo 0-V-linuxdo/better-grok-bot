@@ -23,9 +23,8 @@ export default definePlugin({
 	styles: "styles.css",
 	patches: [
 		{
-			// Sidebar footer (expanded): renders the dock before the account row (avatar + Connect Apps). Plugins
-			// patch in id order, so the weekly-usage bar, inserted later at the same spot, lands between the dock
-			// and the account row. The dock renders the app's own voice-call popover component.
+			// Sidebar footer (expanded): renders the dock before the account row (avatar + Connect Apps).
+			// The dock renders the app's own voice-call popover component. Weekly Usage is a composer ring, not a sidebar bar.
 			id: "sidebar-dock",
 			file: ENTRY_CHUNK,
 			find: /\(0,(\i)\.jsxs\)\(`div`,\{"data-action-engaged":\i===`update`\|\|void 0,"data-sidebar-account":!0,/,
