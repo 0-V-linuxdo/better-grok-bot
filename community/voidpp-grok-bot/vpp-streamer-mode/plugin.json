@@ -1,0 +1,59 @@
+{
+  "format": 1,
+  "id": "vpp-streamer-mode",
+  "name": "Streamer Mode",
+  "description": "Blur personal information for privacy while streaming.",
+  "version": "0.2.2",
+  "authors": [
+    "Void++ Contributors"
+  ],
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/0-V-linuxdo/VoidPP",
+  "apiVersion": 1,
+  "permissions": [],
+  "settings": {
+    "sidebarAvatar": {
+      "type": "boolean",
+      "label": "Blur your avatar in the sidebar",
+      "default": true
+    },
+    "sidebarName": {
+      "type": "boolean",
+      "label": "Blur your name in the sidebar",
+      "default": true
+    },
+    "accountAvatar": {
+      "type": "boolean",
+      "label": "Blur your avatar in Settings",
+      "default": true
+    },
+    "accountName": {
+      "type": "boolean",
+      "label": "Blur your name in Settings",
+      "default": true
+    },
+    "accountEmail": {
+      "type": "boolean",
+      "label": "Blur your email in Settings",
+      "default": true
+    },
+    "accountId": {
+      "type": "boolean",
+      "label": "Blur account id in Settings",
+      "default": true
+    },
+    "folders": {
+      "type": "boolean",
+      "label": "Blur folder names in the sidebar",
+      "default": true
+    },
+    "conversations": {
+      "type": "boolean",
+      "label": "Blur bot names, previews, and the chat title",
+      "default": true
+    }
+  },
+  "patches": [],
+  "runtime": "runtime.js",
+  "styles": "styles.css"
+}

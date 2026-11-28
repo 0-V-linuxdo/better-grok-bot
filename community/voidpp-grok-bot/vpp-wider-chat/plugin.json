@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "id": "vpp-wider-chat",
+  "name": "Wider Chat",
+  "description": "Set a maximum width for transcript bubbles on large screens.",
+  "version": "0.1.0",
+  "authors": [
+    "Void++ Contributors"
+  ],
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/0-V-linuxdo/VoidPP",
+  "apiVersion": 1,
+  "permissions": [],
+  "settings": {
+    "width": {
+      "type": "number",
+      "label": "Max bubble width (rem)",
+      "default": 64,
+      "min": 24,
+      "max": 120,
+      "step": 1
+    }
+  },
+  "patches": [],
+  "runtime": "runtime.js",
+  "styles": null
+}

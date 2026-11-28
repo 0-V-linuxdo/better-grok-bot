@@ -10,6 +10,7 @@ import { readJsonFile, writeJsonAtomic } from "../json-file.ts";
 import { withLock } from "../lock.ts";
 import { BUNDLED_PLUGINS } from "./bundled.ts";
 import { type SourceRecord, readSourceRecord } from "./community.ts";
+import { listShippedPlugins } from "./shipped.ts";
 import { CORE_HOOKS } from "./core.ts";
 import { downloadBytes } from "./download.ts";
 import { PACKAGE_LIMITS, SOURCE_RECORD, hashFiles, readPackageDir, readZip } from "./package.ts";
@@ -285,6 +286,7 @@ async function commitInspection(
 		await mutateConfig(ctx.paths, (config) => {
 			config.grants[json.id] = accepted;
 			if (isNew) config.disabledPlugins = config.disabledPlugins.filter((id) => id !== json.id);
+			config.suppressedShippedPlugins = config.suppressedShippedPlugins.filter((id) => id !== json.id);
 		});
 	} catch (error) {
 		await rename(target, temp);
@@ -333,25 +335,42 @@ function communityDir(ctx: CoreContext, id: string): string {
 
 /**
  * Removes a community plugin with its grant and disabled flag, under the build lock like installs.
- * Core/bundled → `bad-request`; unknown → `not-found`.
+ * A shipped (auto-mounted) id is also recorded in `suppressedShippedPlugins` so it is not remounted.
+ * Core/bundled → `bad-request`; unknown or already-suppressed shipped with no DATA copy → `not-found`.
  */
 export async function uninstallPlugin(ctx: CoreContext, id: string): Promise<void> {
 	const old = await withLock(ctx.paths, "build", async () => {
-		const dir = communityDir(ctx, id);
-		const old = path.join(ctx.paths.plugins, `.old-${Date.now()}-${randomBytes(6).toString("hex")}`);
-		await rename(dir, old);
+		if (isReservedId(id)) throw new BgbError("bad-request", `${id} is not a community plugin`);
+		if (id.startsWith(".") || id.includes("/") || id.includes("\\")) {
+			throw new BgbError("not-found", `no community plugin ${id}`);
+		}
+		const dir = path.join(ctx.paths.plugins, id);
+		const installed = existsSync(dir);
+		const shipped = (await listShippedPlugins(ctx)).some((plugin) => plugin.id === id);
+		const alreadySuppressed = (await readConfig(ctx.paths)).suppressedShippedPlugins.includes(id);
+		if (!installed && (!shipped || alreadySuppressed)) {
+			throw new BgbError("not-found", `no community plugin ${id}`);
+		}
+		let old: string | undefined;
+		if (installed) {
+			old = path.join(ctx.paths.plugins, `.old-${Date.now()}-${randomBytes(6).toString("hex")}`);
+			await rename(dir, old);
+		}
 		try {
 			await mutateConfig(ctx.paths, (config) => {
 				delete config.grants[id];
 				config.disabledPlugins = config.disabledPlugins.filter((disabled) => disabled !== id);
+				if (shipped && !config.suppressedShippedPlugins.includes(id)) {
+					config.suppressedShippedPlugins = [...config.suppressedShippedPlugins, id];
+				}
 			});
 		} catch (error) {
-			await rename(old, dir);
+			if (old !== undefined) await rename(old, dir);
 			throw error;
 		}
 		return old;
 	});
-	await rm(old, { recursive: true, force: true });
+	if (old !== undefined) await rm(old, { recursive: true, force: true });
 }
 
 /**

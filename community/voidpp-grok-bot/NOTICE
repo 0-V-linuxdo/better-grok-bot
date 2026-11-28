@@ -1,0 +1,15 @@
+Void++ plugins shipped with this Better Grok Bot fork
+=======================================================
+
+These packages come from https://github.com/0-V-linuxdo/voidpp-grok-bot
+(commit f38218ca1b12444867289e0b9e996fbdd7c21b24) and remain licensed
+under GPL-3.0-or-later. See LICENSE in this directory.
+
+Better Grok Bot itself stays MIT-licensed. The fork mounts these
+community-format plugins automatically at setup and rebuild so users
+do not have to build or `bgb plugins install` each package.
+
+To refresh the copies from a sibling checkout:
+
+    bun run build   # in voidpp-grok-bot
+    # then recopy dist/<id>/ into this directory and rebuild bgb

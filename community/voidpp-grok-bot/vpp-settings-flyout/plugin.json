@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "vpp-settings-flyout",
+  "name": "Settings Flyout",
+  "description": "Sidebar Plugins icon opens Settings → Plugins (plugin cards). Fallback flyout if Settings cannot be opened.",
+  "version": "0.1.14",
+  "authors": [
+    "Void++ Contributors"
+  ],
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/0-V-linuxdo/VoidPP",
+  "apiVersion": 1,
+  "permissions": [],
+  "settings": {},
+  "patches": [],
+  "runtime": "runtime.js",
+  "styles": "styles.css"
+}

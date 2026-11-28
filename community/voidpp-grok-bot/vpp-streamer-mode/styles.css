@@ -1,0 +1,113 @@
+/* stylelint-disable no-descending-specificity */
+
+html.vpp-sm-sidebar-avatar [data-sidebar-account-pill] .sand-kit-base-avatar,
+html.vpp-sm-sidebar-avatar .sand-kit-user-profile .sand-kit-base-avatar {
+  filter: blur(6px);
+  transition: filter 0.2s ease;
+}
+
+html.vpp-sm-sidebar-avatar [data-sidebar-account-pill]:hover .sand-kit-base-avatar,
+html.vpp-sm-sidebar-avatar .sand-kit-user-profile:hover .sand-kit-base-avatar {
+  filter: none;
+}
+
+html.vpp-sm-sidebar-name [data-sidebar-account-pill] > span:not(.sand-kit-base-avatar),
+html.vpp-sm-sidebar-name .sand-agents-sidebar__account-name {
+  filter: blur(6px);
+  transition: filter 0.2s ease;
+}
+
+html.vpp-sm-sidebar-name [data-sidebar-account-pill]:hover > span:not(.sand-kit-base-avatar),
+html.vpp-sm-sidebar-name .sand-agents-sidebar__account-name:hover {
+  filter: none;
+}
+
+html.vpp-sm-account-avatar [role="dialog"] .sand-account-card__avatar,
+html.vpp-sm-account-avatar [role="dialog"] .sand-account-card__avatar-image {
+  filter: blur(6px);
+  transition: filter 0.2s ease;
+}
+
+html.vpp-sm-account-avatar [role="dialog"] .sand-account-card__avatar:hover,
+html.vpp-sm-account-avatar [role="dialog"] .sand-account-card__avatar-image:hover {
+  filter: none;
+}
+
+html.vpp-sm-account-name [role="dialog"] .sand-account-card__name {
+  filter: blur(6px);
+  transition: filter 0.2s ease;
+}
+
+html.vpp-sm-account-name [role="dialog"] .sand-account-card__name:hover {
+  filter: none;
+}
+
+html.vpp-sm-account-email [role="dialog"] .sand-account-card__copy-email {
+  filter: blur(6px);
+  transition: filter 0.2s ease;
+}
+
+html.vpp-sm-account-email [role="dialog"] .sand-account-card__copy-email:hover {
+  filter: none;
+}
+
+html.vpp-sm-account-id [role="dialog"] .sand-account-card__id,
+html.vpp-sm-account-id [role="dialog"] .sand-account-card__meta {
+  filter: blur(6px);
+  transition: filter 0.2s ease;
+}
+
+html.vpp-sm-account-id [role="dialog"] .sand-account-card__id:hover,
+html.vpp-sm-account-id [role="dialog"] .sand-account-card__meta:hover {
+  filter: none;
+}
+
+html.vpp-sm-folders .sand-agents-section[data-section-id]:not([data-section-id="__agents__"]) .sand-agents-section__header {
+  filter: blur(6px);
+  transition: filter 0.2s ease;
+}
+
+html.vpp-sm-folders .sand-agents-section[data-section-id]:not([data-section-id="__agents__"]) .sand-agents-section__header:hover {
+  filter: none;
+}
+
+html.vpp-sm-conversations .sand-agent-item .sand-agent-item__name,
+html.vpp-sm-conversations .sand-agent-item .sand-agent-item__preview,
+html.vpp-sm-conversations .sand-agent-item .sand-agent-item__title,
+html.vpp-sm-conversations .sand-agent-item .sand-agent-item__caption,
+html.vpp-sm-conversations .sand-agent-item .sand-agent-item__labels,
+html.vpp-sm-conversations .sand-chat-header__name {
+  filter: blur(6px);
+  transition: filter 0.2s ease;
+}
+
+html.vpp-sm-conversations .sand-agent-item:hover .sand-agent-item__name,
+html.vpp-sm-conversations .sand-agent-item:hover .sand-agent-item__preview,
+html.vpp-sm-conversations .sand-agent-item:hover .sand-agent-item__title,
+html.vpp-sm-conversations .sand-agent-item:hover .sand-agent-item__caption,
+html.vpp-sm-conversations .sand-agent-item:hover .sand-agent-item__labels,
+html.vpp-sm-conversations .sand-chat-header:hover .sand-chat-header__name {
+  filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.vpp-sm-sidebar-avatar [data-sidebar-account-pill] .sand-kit-base-avatar,
+  html.vpp-sm-sidebar-avatar .sand-kit-user-profile .sand-kit-base-avatar,
+  html.vpp-sm-sidebar-name [data-sidebar-account-pill] > span:not(.sand-kit-base-avatar),
+  html.vpp-sm-sidebar-name .sand-agents-sidebar__account-name,
+  html.vpp-sm-account-avatar [role="dialog"] .sand-account-card__avatar,
+  html.vpp-sm-account-avatar [role="dialog"] .sand-account-card__avatar-image,
+  html.vpp-sm-account-name [role="dialog"] .sand-account-card__name,
+  html.vpp-sm-account-email [role="dialog"] .sand-account-card__copy-email,
+  html.vpp-sm-account-id [role="dialog"] .sand-account-card__id,
+  html.vpp-sm-account-id [role="dialog"] .sand-account-card__meta,
+  html.vpp-sm-folders .sand-agents-section[data-section-id]:not([data-section-id="__agents__"]) .sand-agents-section__header,
+  html.vpp-sm-conversations .sand-agent-item .sand-agent-item__name,
+  html.vpp-sm-conversations .sand-agent-item .sand-agent-item__preview,
+  html.vpp-sm-conversations .sand-agent-item .sand-agent-item__title,
+  html.vpp-sm-conversations .sand-agent-item .sand-agent-item__caption,
+  html.vpp-sm-conversations .sand-agent-item .sand-agent-item__labels,
+  html.vpp-sm-conversations .sand-chat-header__name {
+    transition: none;
+  }
+}

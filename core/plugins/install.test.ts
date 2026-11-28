@@ -3,10 +3,11 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import * as path from "node:path";
 import type { Permission, PluginPackageJson } from "../../sdk/index.ts";
-import { mutateConfig, readConfig } from "../config.ts";
+import { DEFAULT_DISABLED_PLUGINS, mutateConfig, readConfig } from "../config.ts";
 import { BgbError } from "../errors.ts";
 import { readJsonFile, writeJsonAtomic } from "../json-file.ts";
 import { type TestContext, makeTestContext } from "../test/build-context.ts";
+import { discoverPlugins } from "./discover.ts";
 import { inspectSource, installInspected, installPlugin, parseSource, uninstallPlugin, updatePlugin } from "./install.ts";
 import { writeZip } from "./package.ts";
 
@@ -99,7 +100,8 @@ test("installs from a directory, enabled, with its grant and install record", as
 	expect(await readJsonFile(path.join(installed, ".bgb-source.json"))).toMatchObject({ source: dir, version: "1.0.0" });
 	const config = await readConfig(t.ctx.paths);
 	expect(config.grants).toEqual({ demo: ["keys"] });
-	expect(config.disabledPlugins).toEqual([]);
+	expect(config.disabledPlugins).toEqual([...DEFAULT_DISABLED_PLUGINS]);
+	expect(config.disabledPlugins.includes("demo")).toBe(false);
 	expect(await readdir(path.join(t.ctx.paths.cache, "inspect"))).toEqual([]);
 });
 
@@ -297,4 +299,32 @@ test("approving an update's new permissions fails once the plugin was uninstalle
 	expect(JSON.parse(await readFile(path.join(t.ctx.paths.plugins, "demo", "plugin.json"), "utf8")).version).toBe("9.0.0");
 	expect((await readConfig(t.ctx.paths)).grants.demo).toEqual(["keys"]);
 	expect(await readdir(path.join(t.ctx.paths.cache, "inspect"))).toEqual([]);
+});
+
+test("uninstalling a shipped plugin suppresses remount, and a later install clears the suppression", async () => {
+	const pack = path.join(t.dir, "shipped");
+	const dir = path.join(pack, "vpp-demo");
+	await mkdir(dir, { recursive: true });
+	await writeFile(path.join(dir, "plugin.json"), JSON.stringify(packageJson({ id: "vpp-demo", name: "vpp-demo" })));
+	const packed = t;
+	t = await makeTestContext({ shippedMode: { dir: pack } });
+	const cleanupNew = t.cleanup;
+	t.cleanup = async () => {
+		await cleanupNew();
+		await packed.cleanup();
+	};
+
+	const before = (await discoverPlugins(t.ctx, await readConfig(t.ctx.paths), "darwin")).plugins;
+	expect(before.some((plugin) => plugin.id === "vpp-demo" && plugin.source === "community")).toBe(true);
+
+	await uninstallPlugin(t.ctx, "vpp-demo");
+	expect((await readConfig(t.ctx.paths)).suppressedShippedPlugins).toEqual(["vpp-demo"]);
+	expect((await discoverPlugins(t.ctx, await readConfig(t.ctx.paths), "darwin")).plugins.some((plugin) => plugin.id === "vpp-demo")).toBe(false);
+	expect(await codeOf(uninstallPlugin(t.ctx, "vpp-demo"))).toBe("not-found");
+
+	await installPlugin(t.ctx, await packageDir("copy", packageJson({ id: "vpp-demo", name: "vpp-demo", version: "2.0.0" })), { acceptPermissions: [] });
+	expect((await readConfig(t.ctx.paths)).suppressedShippedPlugins).toEqual([]);
+	const after = (await discoverPlugins(t.ctx, await readConfig(t.ctx.paths), "darwin")).plugins.find((plugin) => plugin.id === "vpp-demo");
+	expect(after?.pkg?.version).toBe("2.0.0");
+	expect(existsSync(path.join(t.ctx.paths.plugins, "vpp-demo"))).toBe(true);
 });

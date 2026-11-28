@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "id": "vpp-no-sidebar-identity",
+  "name": "No Sidebar Identity",
+  "description": "Hide the account name next to the sidebar avatar. Avatar and Connect apps stay.",
+  "version": "0.1.1",
+  "authors": [
+    "Void++ Contributors"
+  ],
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/0-V-linuxdo/VoidPP",
+  "apiVersion": 1,
+  "permissions": [],
+  "settings": {
+    "hideName": {
+      "type": "boolean",
+      "label": "Hide account name",
+      "default": true
+    }
+  },
+  "patches": [],
+  "runtime": "runtime.js",
+  "styles": null
+}

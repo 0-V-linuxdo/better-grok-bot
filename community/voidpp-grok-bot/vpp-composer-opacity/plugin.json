@@ -1,0 +1,35 @@
+{
+  "format": 1,
+  "id": "vpp-composer-opacity",
+  "name": "Composer Opacity",
+  "description": "Chat input background opacity and backdrop blur. Frost does not clip in-composer popovers or steal pointer events from composer buttons.",
+  "version": "0.1.2",
+  "authors": [
+    "Void++ Contributors"
+  ],
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/0-V-linuxdo/VoidPP",
+  "apiVersion": 1,
+  "permissions": [],
+  "settings": {
+    "opacity": {
+      "type": "number",
+      "label": "Opacity (0–100)",
+      "default": 100,
+      "min": 0,
+      "max": 100,
+      "step": 1
+    },
+    "blur": {
+      "type": "number",
+      "label": "Backdrop blur (px)",
+      "default": 16,
+      "min": 0,
+      "max": 40,
+      "step": 1
+    }
+  },
+  "patches": [],
+  "runtime": "runtime.js",
+  "styles": null
+}

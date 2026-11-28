@@ -1,0 +1,19 @@
+/* Official 1.3.0 footer avatars are 36px. Enlarge only when the sidebar is expanded.
+   Collapsed 88px rail mounts `__rail-new` or `__rail-actions` and must stay 36px. */
+.sand-agents-sidebar:not(:has(.sand-agents-sidebar__rail-new)):not(:has(.sand-agents-sidebar__rail-actions)) [data-sidebar-footer] .sand-kit-base-avatar {
+  width: var(--vpp-csi-avatar-size, 36px) !important;
+  height: var(--vpp-csi-avatar-size, 36px) !important;
+  min-width: var(--vpp-csi-avatar-size, 36px) !important;
+  min-height: var(--vpp-csi-avatar-size, 36px) !important;
+  max-width: var(--vpp-csi-avatar-size, 36px) !important;
+  max-height: var(--vpp-csi-avatar-size, 36px) !important;
+  flex-shrink: 0 !important;
+}
+
+[data-vpp-csi-injected] {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: inherit;
+  display: block;
+}

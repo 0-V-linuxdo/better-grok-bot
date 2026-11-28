@@ -1,0 +1,15 @@
+.vpp-sf{position:fixed;z-index:120;width:min(360px,calc(100vw - 32px));max-height:min(70vh,640px);overflow:auto;padding:12px 14px 16px;border-radius:12px;background:var(--cursor-bg-elevated,#1f1f1f);color:var(--cursor-text-primary,#f5f5f5);border:1px solid var(--cursor-border,#333);box-shadow:0 12px 40px rgb(0 0 0 / .4);font:13px/1.4 var(--cursor-font,system-ui)}
+.vpp-sf[hidden]{display:none!important}
+.vpp-plugins{flex:none;cursor:pointer}
+html[data-vpp-opening-settings] [role=menu]{visibility:hidden!important;pointer-events:none!important}
+html[data-vpp-opening-settings] .sand-settings-layout:not(:has(.uspp-grid)){visibility:hidden!important}
+.vpp-plugins-tip{position:fixed;z-index:200;pointer-events:none;padding:4px 6px;border-radius:6px;background:#1f1f1f;color:#f5f5f5;font:12px/16px XVF,-apple-system,system-ui,sans-serif;white-space:nowrap}
+.vpp-plugins-tip[hidden]{display:none!important}
+.vpp-sf__head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.vpp-sf__x{border:0;background:transparent;color:inherit;cursor:pointer;font-size:18px;opacity:.7}
+.vpp-sf__note{margin:0 0 12px;opacity:.7;font-size:12px}
+.vpp-sf__plugin{margin:0 0 14px;padding:0 0 12px;border-bottom:1px solid rgb(255 255 255 / .08)}
+.vpp-sf__plugin h3{margin:0 0 8px;font-size:13px;font-weight:600}
+.vpp-sf__empty{margin:0;opacity:.55}
+.vpp-sf__field{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:6px 0}
+.vpp-sf__field input[type=number],.vpp-sf__field input[type=text]{width:5.5em;background:transparent;color:inherit;border:1px solid currentColor;border-radius:6px;padding:2px 6px}

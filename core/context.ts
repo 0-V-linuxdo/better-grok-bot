@@ -3,6 +3,7 @@ import { type Logger, createFileLogger } from "./log.ts";
 import { type DataPaths, dataPaths, defaultDataDir, ensureDataDir } from "./paths.ts";
 import { loadPlatform } from "./platform/index.ts";
 import type { PlatformAdapter } from "./platform/types.ts";
+import type { ShippedMode } from "./plugins/shipped.ts";
 
 /** Everything host modules need; passed as the first parameter instead of module-level paths. */
 export interface CoreContext {
@@ -11,6 +12,8 @@ export interface CoreContext {
 	readonly log: Logger;
 	/** Entrypoint of the community-patch worker (compiled into the binary as a second entrypoint). */
 	readonly patchWorkerUrl: URL;
+	/** Auto-mounted fork plugins (Void++). Tests default to `none`. */
+	readonly shippedMode: ShippedMode;
 }
 
 /**
@@ -28,6 +31,8 @@ export interface CreateContextOptions {
 	/** Echo file-logger lines to stderr. */
 	echo?: boolean;
 	patchWorkerUrl?: URL;
+	/** Defaults to `default` (embedded Void++ packs, plus a sibling checkout). */
+	shippedMode?: ShippedMode;
 }
 
 /** Resolves `DATA`, ensures it and `config.json` exist, and loads the platform adapter. */
@@ -40,5 +45,6 @@ export async function createContext(opts: CreateContextOptions = {}): Promise<Co
 		platform: opts.platform ?? (await loadPlatform()),
 		log: opts.log ?? createFileLogger(paths, { echo: opts.echo }),
 		patchWorkerUrl: opts.patchWorkerUrl ?? PATCH_WORKER_URL,
+		shippedMode: opts.shippedMode ?? "default",
 	});
 }

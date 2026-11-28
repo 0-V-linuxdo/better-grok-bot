@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "id": "vpp-no-share-link",
+  "name": "No Share Link",
+  "description": "Hide the header Share button.",
+  "version": "0.1.0",
+  "authors": [
+    "Void++ Contributors"
+  ],
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/0-V-linuxdo/VoidPP",
+  "apiVersion": 1,
+  "permissions": [],
+  "settings": {
+    "hideShare": {
+      "type": "boolean",
+      "label": "Hide Share",
+      "default": true
+    }
+  },
+  "patches": [],
+  "runtime": "runtime.js",
+  "styles": null
+}

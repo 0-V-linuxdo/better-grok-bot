@@ -1,0 +1,29 @@
+{
+  "format": 1,
+  "id": "vpp-user-quotes",
+  "name": "User Quotes",
+  "description": "Left bar and optional italics on quoted lines in your bubbles.",
+  "version": "0.1.0",
+  "authors": [
+    "Void++ Contributors"
+  ],
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/0-V-linuxdo/VoidPP",
+  "apiVersion": 1,
+  "permissions": [],
+  "settings": {
+    "italic": {
+      "type": "boolean",
+      "label": "Italic quotes",
+      "default": true
+    },
+    "quotes": {
+      "type": "boolean",
+      "label": "Decorative quotation marks",
+      "default": false
+    }
+  },
+  "patches": [],
+  "runtime": "runtime.js",
+  "styles": null
+}

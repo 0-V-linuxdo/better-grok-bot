@@ -33,7 +33,7 @@ async function generated(): Promise<string> {
 test("writes every export with the SDK sources and the SDK bundled as ESM", async () => {
 	const result = await runEmbed({ root, allowMissing: true, dev: false });
 	const text = await generated();
-	for (const name of ["LOADER_JS", "BUNDLED_RUNTIMES", "BUNDLED_STYLES", "SDK_SOURCES", "SDK_SHIM_SOURCE", "EMBED_HASH"]) {
+	for (const name of ["LOADER_JS", "BUNDLED_RUNTIMES", "BUNDLED_STYLES", "SHIPPED_PLUGINS", "SDK_SOURCES", "SDK_SHIM_SOURCE", "EMBED_HASH"]) {
 		expect(text).toContain(`export const ${name}`);
 	}
 	expect(text).toContain(`export const EMBED_HASH: string = "${result.embedHash}";`);
@@ -98,4 +98,37 @@ test("strict mode fails on a missing loader or runtime; --allow-missing skips th
 
 	await writeFile(path.join(root, "plugins", "demo", "runtime.ts"), "export const = ;");
 	await expect(runEmbed({ root, allowMissing: true, dev: false })).rejects.toThrow("bundling plugins/demo/runtime.ts failed");
+});
+
+test("SHIPPED_PLUGINS embeds a community pack and changing it updates EMBED_HASH", async () => {
+	const before = await embedHash();
+	const textBefore = await generated();
+	expect(textBefore).toContain("export const SHIPPED_PLUGINS");
+	expect(textBefore).toContain("export interface ShippedPluginPack");
+
+	const dir = path.join(root, "community", "voidpp-grok-bot", "vpp-demo");
+	await mkdir(dir, { recursive: true });
+	await writeFile(
+		path.join(dir, "plugin.json"),
+		`${JSON.stringify({
+			format: 1,
+			id: "vpp-demo",
+			name: "Demo",
+			description: "",
+			version: "0.1.0",
+			authors: [],
+			apiVersion: 1,
+			permissions: [],
+			settings: {},
+			patches: [],
+			runtime: "runtime.js",
+			styles: null,
+		})}\n`,
+	);
+	await writeFile(path.join(dir, "runtime.js"), "console.log('shipped')\n");
+	const after = await embedHash();
+	expect(after).not.toBe(before);
+	const textAfter = await generated();
+	expect(textAfter).toContain("vpp-demo");
+	expect(textAfter).toContain("console.log('shipped')");
 });

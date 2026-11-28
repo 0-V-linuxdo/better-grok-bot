@@ -1,0 +1,203 @@
+.vpp-ih-hud {
+  contain: content;
+  position: fixed;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 8px;
+  border: 1px solid var(--cursor-stroke-secondary, rgb(128 128 128 / 0.2));
+  border-radius: 8px;
+  background: var(--cursor-bg-elevated, #1f1f1f);
+  color: var(--cursor-text-secondary, #b9b9c1);
+  font: 12px/1.2 var(--cursor-font-family-sans, system-ui);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -100%);
+  transition: opacity 0.12s ease;
+}
+
+.vpp-ih-hud[data-on] {
+  opacity: 1;
+}
+
+.vpp-ih-hud[data-on] :is(.vpp-ih-count, .vpp-ih-x) {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.vpp-ih-count,
+.vpp-ih-x {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: inherit;
+  line-height: inherit;
+}
+
+.vpp-ih-x {
+  width: 14px;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.vpp-ih-count:hover,
+.vpp-ih-x:hover,
+.vpp-ih-count:focus-visible,
+.vpp-ih-x:focus-visible {
+  color: var(--cursor-text-primary, #f5f5f7);
+}
+
+.vpp-ih-modal {
+  width: min(420px, calc(100vw - 32px));
+  max-height: min(70vh, 560px);
+  padding: 0;
+  border: 1px solid var(--cursor-stroke-secondary, rgb(128 128 128 / 0.2));
+  border-radius: 12px;
+  background: var(--cursor-bg-elevated, #1f1f1f);
+  color: var(--cursor-text-primary, #f5f5f7);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.4);
+  font: 13px/1.4 var(--cursor-font-family-sans, system-ui);
+}
+
+.vpp-ih-modal::backdrop {
+  background: rgb(0 0 0 / 0.4);
+}
+
+.vpp-ih-modal__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px 8px;
+}
+
+.vpp-ih-modal__head h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.vpp-ih-modal__sub {
+  margin: 0;
+  font-size: 12px;
+  color: var(--cursor-text-tertiary, #8b8b95);
+}
+
+.vpp-ih-modal__x {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+  opacity: 0.7;
+  cursor: pointer;
+}
+
+.vpp-ih-modal__toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 14px 8px;
+}
+
+.vpp-ih-modal__search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--cursor-stroke-secondary, rgb(128 128 128 / 0.2));
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.vpp-ih-modal__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--cursor-text-tertiary, #8b8b95);
+}
+
+.vpp-ih-modal__clear {
+  border: 1px solid var(--cursor-stroke-secondary, rgb(128 128 128 / 0.2));
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 8px;
+  cursor: pointer;
+}
+
+.vpp-ih-modal__list {
+  overflow: auto;
+  max-height: min(46vh, 380px);
+  padding: 0 8px 12px;
+}
+
+.vpp-ih-modal__empty {
+  margin: 0;
+  padding: 16px 14px;
+  color: var(--cursor-text-tertiary, #8b8b95);
+}
+
+.vpp-ih-item {
+  display: grid;
+  grid-template-columns: 2.25em 1fr auto;
+  gap: 8px;
+  align-items: start;
+  padding: 8px;
+  border-radius: 8px;
+}
+
+.vpp-ih-item:hover,
+.vpp-ih-item[data-live] {
+  background: color-mix(in srgb, var(--cursor-text-primary, #f5f5f7) 6%, transparent);
+}
+
+.vpp-ih-item__n {
+  color: var(--cursor-text-tertiary, #8b8b95);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  padding-top: 2px;
+}
+
+.vpp-ih-item__body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 4.2em;
+  overflow: hidden;
+}
+
+.vpp-ih-item[data-open] .vpp-ih-item__body {
+  max-height: none;
+}
+
+.vpp-ih-item__actions {
+  display: flex;
+  gap: 2px;
+}
+
+.vpp-ih-item__actions button {
+  border: 0;
+  background: transparent;
+  color: var(--cursor-text-secondary, #b9b9c1);
+  font: inherit;
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.vpp-ih-item__actions button:hover {
+  color: var(--cursor-text-primary, #f5f5f7);
+  background: color-mix(in srgb, var(--cursor-text-primary, #f5f5f7) 8%, transparent);
+}

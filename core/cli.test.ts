@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { main } from "./cli.ts";
 import { captureIo, fakePlatform } from "./commands/testing.ts";
-import { mutateConfig, readConfig } from "./config.ts";
+import { DEFAULT_DISABLED_PLUGINS, mutateConfig, readConfig } from "./config.ts";
 import { nullLogger } from "./log.ts";
 import { dataPaths } from "./paths.ts";
 import { BGB_VERSION } from "./version.ts";
@@ -106,5 +106,5 @@ test("plugins disable of a core plugin fails with exit 1 and leaves config untou
 		expect(result.code).toBe(1);
 		expect(result.stderr).toBe(`bgb: ${id} is a core plugin; it is always enabled`);
 	}
-	expect((await readConfig(dataPaths(dataDir))).disabledPlugins).toEqual([]);
+	expect((await readConfig(dataPaths(dataDir))).disabledPlugins).toEqual([...DEFAULT_DISABLED_PLUGINS]);
 });

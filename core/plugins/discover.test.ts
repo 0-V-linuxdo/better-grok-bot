@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import * as path from "node:path";
 import type { Permission, PluginPackageJson, PluginState } from "../../sdk/index.ts";
-import { mutateConfig, readConfig } from "../config.ts";
+import { DEFAULT_DISABLED_PLUGINS, mutateConfig, readConfig } from "../config.ts";
 import { type TestContext, makeTestContext } from "../test/build-context.ts";
 import { newPlugin } from "./author.ts";
 import { BUNDLED_PLUGINS } from "./bundled.ts";
@@ -147,4 +147,84 @@ test("two dev dirs providing one id: the second is invalid", async () => {
 		["same", "ready"],
 	]);
 	expect(plugins[0]?.errors[0]).toContain(`plugin id "same" is already provided by the dev plugin in ${one}`);
+});
+
+test("shipped plugins are discovered as community, DATA/plugins wins, suppressed and dev replace them", async () => {
+	const pack = path.join(t.dir, "shipped");
+	for (const id of ["fresh", "shared", "gone"]) {
+		const dir = path.join(pack, id);
+		await mkdir(dir, { recursive: true });
+		await writeFile(
+			path.join(dir, "plugin.json"),
+			JSON.stringify({
+				format: 1,
+				id,
+				name: id,
+				description: "",
+				version: "1.0.0",
+				authors: [],
+				apiVersion: 1,
+				permissions: [],
+				settings: {},
+				patches: [],
+				runtime: null,
+				styles: null,
+			}),
+		);
+	}
+	const packed = t;
+	t = await makeTestContext({ shippedMode: { dir: pack } });
+	const cleanupNew = t.cleanup;
+	t.cleanup = async () => {
+		await cleanupNew();
+		await packed.cleanup();
+	};
+
+	await community("shared", { version: "9.0.0" });
+	await mutateConfig(t.ctx.paths, (config) => {
+		config.suppressedShippedPlugins = ["gone"];
+	});
+	const first = await discoverPlugins(t.ctx, await readConfig(t.ctx.paths), "darwin");
+	expect(first.warnings).toEqual([]);
+	expect(first.plugins.filter((plugin) => plugin.id === "gone")).toHaveLength(0);
+	expect(first.plugins.find((plugin) => plugin.id === "fresh" && plugin.source === "community")?.pkg?.version).toBe("1.0.0");
+	expect(first.plugins.filter((plugin) => plugin.id === "shared")).toHaveLength(1);
+	expect(first.plugins.find((plugin) => plugin.id === "shared")?.pkg?.version).toBe("9.0.0");
+
+	const sharedDev = await devPlugin("shared", "3.0.0");
+	const freshDev = await devPlugin("fresh", "0.2.0");
+	await addDevDir(t.ctx, sharedDev);
+	await addDevDir(t.ctx, freshDev);
+	const replaced = await discoverPlugins(t.ctx, await readConfig(t.ctx.paths), "darwin");
+	expect(replaced.warnings).toEqual(
+		expect.arrayContaining([
+			`shipped plugin "fresh" is replaced by the dev plugin in ${freshDev}`,
+			`community plugin "shared" is replaced by the dev plugin in ${sharedDev}`,
+		]),
+	);
+	expect(
+		replaced.plugins
+			.filter((plugin) => plugin.id === "fresh" || plugin.id === "shared")
+			.map((plugin) => [plugin.id, plugin.source, plugin.pkg?.version]),
+	).toEqual([
+		["fresh", "dev", "0.2.0"],
+		["shared", "dev", "3.0.0"],
+	]);
+});
+
+test("a fresh config uses the fork default disable list; vpp-no-dictation stays on", async () => {
+	await t.cleanup();
+	t = await makeTestContext({ shippedMode: "default" });
+	const { plugins, warnings } = await discoverPlugins(t.ctx, await readConfig(t.ctx.paths), "darwin");
+	expect(warnings).toEqual([]);
+	const disabled = plugins.filter((plugin) => plugin.state === "disabled").map((plugin) => plugin.id).toSorted();
+	expect(disabled).toEqual([...DEFAULT_DISABLED_PLUGINS].toSorted());
+	const dictation = plugins.find((plugin) => plugin.id === "vpp-no-dictation");
+	expect(dictation?.source).toBe("community");
+	expect(dictation?.state ?? "ready").toBe("ready");
+	expect(dictation?.enabled).toBe(true);
+	for (const id of ["vpp-message-stars", "vpp-composer-opacity", "weekly-usage", "chat-search"]) {
+		const plugin = plugins.find((item) => item.id === id);
+		expect(plugin?.state ?? "ready").toBe("ready");
+	}
 });

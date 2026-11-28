@@ -1,0 +1,24 @@
+{
+  "format": 1,
+  "id": "vpp-message-timestamps",
+  "name": "Message Timestamps",
+  "description": "Show a local time stamp on transcript rows.",
+  "version": "0.1.0",
+  "authors": [
+    "Void++ Contributors"
+  ],
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/0-V-linuxdo/VoidPP",
+  "apiVersion": 1,
+  "permissions": [],
+  "settings": {
+    "showDate": {
+      "type": "boolean",
+      "label": "Include date for older messages",
+      "default": true
+    }
+  },
+  "patches": [],
+  "runtime": "runtime.js",
+  "styles": "styles.css"
+}

@@ -1,0 +1,250 @@
+.vpp-stars-bubble,
+.vpp-stars-toggle,
+.vpp-stars-jump,
+.vpp-stars-unstar {
+	border: 0;
+	outline: none;
+	box-shadow: none;
+	appearance: none;
+	-webkit-appearance: none;
+	background: transparent;
+	font: inherit;
+	cursor: pointer;
+}
+
+.vpp-stars-bubble {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	margin: 0;
+	padding: 0;
+	border-radius: 999px;
+	/* Match official hover-tray icon color, not label/text tokens. */
+	color: var(--sand-icon-secondary, var(--cursor-icon-secondary, var(--sand-text-secondary, #c9c9d1)));
+}
+
+.vpp-stars-toggle {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	align-self: center;
+	position: relative;
+	z-index: 2;
+	width: 1.75rem;
+	height: 1.75rem;
+	margin: 0;
+	padding: 0;
+	border-radius: 999px;
+	/* Official header icons use icon tokens, not text-tertiary. When Search
+	   classes are copied onto this button, their color wins if more specific. */
+	color: var(--sand-icon-secondary, var(--cursor-icon-secondary, var(--sand-text-secondary, #c9c9d1)));
+	-webkit-app-region: no-drag;
+}
+
+.vpp-stars-toggle::after {
+	content: "";
+	position: absolute;
+	left: -4px;
+	right: -4px;
+	top: 100%;
+	height: 10px;
+}
+
+.vpp-stars-toggle.vpp-stars-open::before {
+	content: "";
+	position: absolute;
+	left: -4px;
+	right: -4px;
+	bottom: 100%;
+	height: 10px;
+}
+
+.vpp-stars-toggle.vpp-stars-open {
+	color: #ff7a17;
+}
+
+.vpp-stars-bubble.vpp-stars-on,
+.vpp-stars-toggle.vpp-stars-here {
+	color: #ff7a17;
+	background: rgb(255 122 23 / 14%);
+}
+
+.vpp-stars-bubble:hover,
+.vpp-stars-bubble:focus-visible,
+.vpp-stars-toggle:hover,
+.vpp-stars-toggle:focus-visible {
+	background: var(--sand-fill-ghost-hover, var(--cursor-bg-tertiary, rgb(255 255 255 / 8%)));
+}
+
+.vpp-stars-bubble.vpp-stars-on:hover,
+.vpp-stars-bubble.vpp-stars-on:focus-visible,
+.vpp-stars-toggle.vpp-stars-here:hover,
+.vpp-stars-toggle.vpp-stars-here:focus-visible {
+	color: #ff7a17;
+	background: rgb(255 122 23 / 22%);
+}
+
+.vpp-stars-panel {
+	position: fixed;
+	z-index: 80;
+	box-sizing: border-box;
+	width: min(18rem, 70vw);
+	overflow: auto;
+	padding: 0.375rem;
+	border: 1px solid var(--cursor-border, var(--sand-border-weak, rgb(255 255 255 / 0.12)));
+	border-radius: 0.75rem;
+	background: var(--cursor-bg-elevated, var(--sand-bg-elevated, #1c1c21));
+	color: var(--cursor-text-primary, var(--sand-text-primary, #f4f4f5));
+	font: 13px/1.4 var(--cursor-font, system-ui);
+	pointer-events: auto;
+	scrollbar-width: thin;
+}
+
+.vpp-stars-head {
+	display: flex;
+	align-items: center;
+	gap: 0.375rem;
+	padding: 0.3rem 0.5rem 0.15rem;
+	color: var(--sand-text-secondary, var(--cursor-text-secondary, #c9c9d1));
+	font-size: 0.75rem;
+	line-height: 1.3;
+	letter-spacing: -0.1px;
+}
+
+.vpp-stars-mark {
+	flex: none;
+	color: #ff7a17;
+}
+
+.vpp-stars-body {
+	display: flex;
+	flex-direction: column;
+	gap: 0.125rem;
+}
+
+.vpp-stars-sub {
+	padding: 0.35rem 0.5rem 0.2rem;
+	overflow: hidden;
+	color: var(--sand-text-tertiary, var(--cursor-text-tertiary, #8b8b95));
+	font-size: 0.6875rem;
+	line-height: 1.3;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.vpp-stars-row {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+	min-width: 0;
+	border-radius: 0.5rem;
+}
+
+.vpp-stars-row:hover,
+.vpp-stars-row:focus-within {
+	background: var(--sand-fill-ghost-hover, var(--cursor-bg-tertiary, rgb(255 255 255 / 8%)));
+}
+
+.vpp-stars-jump {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	gap: 0.375rem;
+	min-width: 0;
+	padding: 0.3rem 0.25rem 0.3rem 0.5rem;
+	color: var(--cursor-text-primary, var(--sand-text-primary, #f4f4f5));
+	font-size: 0.8125rem;
+	line-height: 1.3;
+	text-align: start;
+}
+
+.vpp-stars-role {
+	flex: none;
+	color: var(--sand-text-tertiary, var(--cursor-text-tertiary, #8b8b95));
+	font-size: 0.6875rem;
+	line-height: 1.2;
+}
+
+.vpp-stars-snip {
+	overflow: hidden;
+	min-width: 0;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.vpp-stars-unstar {
+	display: flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 1.5rem;
+	height: 1.5rem;
+	margin-inline-end: 0.15rem;
+	padding: 0;
+	border-radius: 0.375rem;
+	color: #ff7a17;
+}
+
+.vpp-stars-unstar:hover,
+.vpp-stars-unstar:focus-visible {
+	background: var(--sand-fill-ghost-hover, var(--cursor-bg-tertiary, rgb(255 255 255 / 8%)));
+}
+
+.sand-transcript-row.vpp-stars-flash {
+	outline: 2px solid rgb(255 122 23 / 70%);
+	outline-offset: 2px;
+	border-radius: 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.sand-transcript-row.vpp-stars-flash {
+		outline-width: 2px;
+	}
+}
+
+.vpp-stars-menu-entry {
+	display: contents;
+}
+
+/* Official More rows are divs, not buttons. Reset UA chrome so an unhovered
+   Star has no white ring, and keyboard :focus-visible can use the app's own outline. */
+.vpp-stars-menu-item {
+	box-sizing: border-box;
+	width: 100%;
+	margin: 0;
+	border: 0;
+	outline: none;
+	box-shadow: none;
+	appearance: none;
+	-webkit-appearance: none;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	text-align: start;
+	cursor: pointer;
+}
+
+.vpp-stars-menu-item.vpp-stars-on {
+	color: #ff7a17;
+}
+
+.vpp-stars-menu-leading {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	/* Official Copy leading uses --ui-menu-item-left-color / icon-secondary,
+	   not the brighter row text color. Never inherit label color here. */
+	color: var(--ui-menu-item-left-color, var(--cursor-icon-secondary, var(--sand-icon-secondary)));
+}
+
+.vpp-stars-menu-leading.cursor-icon::before,
+.vpp-stars-menu-leading[data-icon-name]::before {
+	content: none !important;
+}
+
+.vpp-stars-menu-item.vpp-stars-on .vpp-stars-menu-leading {
+	color: inherit;
+}

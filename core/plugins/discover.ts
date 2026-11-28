@@ -4,6 +4,7 @@ import type { CoreContext } from "../context.ts";
 import { errorMessage } from "../errors.ts";
 import { BUNDLED_PLUGINS } from "./bundled.ts";
 import { type PackageContents, listCommunityPlugins } from "./community.ts";
+import { listShippedPlugins } from "./shipped.ts";
 import { CORE_HOOKS } from "./core.ts";
 import { loadDevPlugins } from "./dev.ts";
 import type { LoadedPlugin } from "./types.ts";
@@ -85,9 +86,10 @@ function fromPackage(
 
 /**
  * Every plugin in apply order: core hooks (`bgb-react`, `bgb-settings`, `bgb-client`, `bgb-brand`), bundled by id,
- * community by id, dev by id. Core hooks are always enabled. A community or dev id equal to a core or
- * bundled id is `invalid` ("id reserved"); a dev id equal to a community id replaces that plugin (with a
- * warning). Core/bundled plugins hold their declared permissions; community/dev plugins hold
+ * shipped (auto-mounted fork plugins) by id, community by id, dev by id. Core hooks are always enabled. A community or dev id equal to a core or
+ * bundled id is `invalid` ("id reserved"); a DATA/plugins copy of a shipped id wins over the shipped pack;
+ * a dev id equal to a community or shipped id replaces that plugin (with a warning). Uninstalled shipped ids
+ * in `config.suppressedShippedPlugins` are omitted. Core/bundled plugins hold their declared permissions; community/dev/shipped plugins hold
  * `config.grants[id] ∩ declared`. Building dev plugins evaluates their `plugin.ts` on the host.
  */
 export async function discoverPlugins(ctx: CoreContext, config: Config, platform: Platform): Promise<Discovery> {
@@ -110,14 +112,27 @@ export async function discoverPlugins(ctx: CoreContext, config: Config, platform
 	}
 
 	const dev = await loadDevPlugins(ctx);
-	for (const community of await listCommunityPlugins(ctx)) {
-		const devPlugin = dev.find((plugin) => plugin.contents !== undefined && plugin.id === community.id);
+	const community = await listCommunityPlugins(ctx);
+	const communityIds = new Set(community.map((plugin) => plugin.id));
+	const suppressed = new Set(config.suppressedShippedPlugins);
+	for (const shipped of await listShippedPlugins(ctx)) {
+		if (suppressed.has(shipped.id) || communityIds.has(shipped.id)) continue;
+		const devPlugin = dev.find((plugin) => plugin.contents !== undefined && plugin.id === shipped.id);
 		if (devPlugin !== undefined) {
-			warnings.push(`community plugin "${community.id}" is replaced by the dev plugin in ${devPlugin.sourceDir}`);
+			warnings.push(`shipped plugin "${shipped.id}" is replaced by the dev plugin in ${devPlugin.sourceDir}`);
 			continue;
 		}
-		const errors = reserved.has(community.id) ? [`id "${community.id}" is reserved`, ...community.errors] : community.errors;
-		plugins.push(fromPackage(community.id, "community", community.contents, errors, config, platform));
+		const errors = reserved.has(shipped.id) ? [`id "${shipped.id}" is reserved`, ...shipped.errors] : shipped.errors;
+		plugins.push(fromPackage(shipped.id, "community", shipped.contents, errors, config, platform));
+	}
+	for (const item of community) {
+		const devPlugin = dev.find((plugin) => plugin.contents !== undefined && plugin.id === item.id);
+		if (devPlugin !== undefined) {
+			warnings.push(`community plugin "${item.id}" is replaced by the dev plugin in ${devPlugin.sourceDir}`);
+			continue;
+		}
+		const errors = reserved.has(item.id) ? [`id "${item.id}" is reserved`, ...item.errors] : item.errors;
+		plugins.push(fromPackage(item.id, "community", item.contents, errors, config, platform));
 	}
 	for (const plugin of [...dev].sort((a, b) => compareNames(a.id, b.id))) {
 		const errors = reserved.has(plugin.id) ? [`id "${plugin.id}" is reserved`, ...plugin.errors] : plugin.errors;

@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "id": "vpp-auto-collapse",
+  "name": "Auto Collapse",
+  "description": "Collapse collapsible code blocks in replies as they appear.",
+  "version": "0.1.0",
+  "authors": [
+    "Void++ Contributors"
+  ],
+  "license": "GPL-3.0-or-later",
+  "homepage": "https://github.com/0-V-linuxdo/VoidPP",
+  "apiVersion": 1,
+  "permissions": [],
+  "settings": {},
+  "patches": [],
+  "runtime": "runtime.js",
+  "styles": null
+}

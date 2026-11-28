@@ -1,0 +1,10 @@
+                    GNU GENERAL PUBLIC LICENSE
+                       Version 3, 29 June 2007
+
+ Copyright (C) 2007 Free Software Foundation, Inc. <https://fsf.org/>
+ Everyone is permitted to copy and distribute verbatim copies
+ of this license document, but changing it is not allowed.
+
+This package reimplements selected Void++ behaviors for Grok Bot.app
+as Better Grok Bot plugins. Source files are licensed under GPL-3.0-or-later.
+The full GPL-3 text is at https://www.gnu.org/licenses/gpl-3.0.html

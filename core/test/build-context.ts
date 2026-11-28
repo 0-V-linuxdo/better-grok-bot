@@ -7,6 +7,7 @@ import { type CoreContext, createContext } from "../context.ts";
 import { nullLogger } from "../log.ts";
 import type { DataPaths } from "../paths.ts";
 import type { AppInstall, PlatformAdapter } from "../platform/types.ts";
+import type { ShippedMode } from "../plugins/shipped.ts";
 
 /**
  * A platform adapter for build tests: `pointCurrent` repoints `DATA/current` (symlink + atomic rename;
@@ -57,8 +58,13 @@ export interface TestContext {
 }
 
 /** A fresh temp `DATA` with a fake platform and a silent logger. */
-export async function makeTestContext(opts: { app?: AppInstall; id?: Platform } = {}): Promise<TestContext> {
+export async function makeTestContext(opts: { app?: AppInstall; id?: Platform; shippedMode?: ShippedMode } = {}): Promise<TestContext> {
 	const dir = await mkdtemp(path.join(tmpdir(), "bgb-s1-"));
-	const ctx = await createContext({ dataDir: path.join(dir, "data"), platform: fakePlatform(opts), log: nullLogger });
+	const ctx = await createContext({
+		dataDir: path.join(dir, "data"),
+		platform: fakePlatform(opts),
+		log: nullLogger,
+		shippedMode: opts.shippedMode ?? "none",
+	});
 	return { ctx, dir, cleanup: () => rm(dir, { recursive: true, force: true }) };
 }

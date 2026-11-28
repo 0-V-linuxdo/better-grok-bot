@@ -8,6 +8,8 @@ import type { DataPaths } from "./paths.ts";
 export interface Config {
 	configVersion: 1;
 	disabledPlugins: string[];
+	/** Shipped (auto-mounted) plugin ids the user uninstalled; they are not remounted. */
+	suppressedShippedPlugins: string[];
 	enabledThemes: string[];
 	grants: Record<string, Permission[]>;
 	bridgePort: number;
@@ -19,6 +21,23 @@ export interface Config {
 
 const CONFIG_MODE = 0o600;
 
+/**
+ * Plugins off on a fresh `bgb setup`. Copied from the fork author's MacBook
+ * (`disabledPlugins` in BetterGrokBot's config) on 2026-11-29: voice-related
+ * bundled plugins and Export Chat are off; `vpp-no-dictation` and every other
+ * bundled or shipped Void++ plugin stay on. An existing config.json that already
+ * lists `disabledPlugins` (including `[]`) is left as the user set it.
+ */
+export const DEFAULT_DISABLED_PLUGINS: readonly string[] = [
+	"output-device",
+	"push-to-talk",
+	"startup",
+	"voice-dock",
+	"voice-keepalive",
+	"voice-mcp",
+	"vpp-export-chat",
+];
+
 /** base64url of 32 random bytes. */
 export function newBridgeToken(): string {
 	return randomBytes(32).toString("base64url");
@@ -27,7 +46,8 @@ export function newBridgeToken(): string {
 export function defaultConfig(): Config {
 	return {
 		configVersion: 1,
-		disabledPlugins: [],
+		disabledPlugins: [...DEFAULT_DISABLED_PLUGINS],
+		suppressedShippedPlugins: [],
 		enabledThemes: [],
 		grants: {},
 		bridgePort: DEFAULT_BRIDGE_PORT,
@@ -63,6 +83,7 @@ export function parseConfig(value: unknown, source = "config.json"): Config {
 	return {
 		configVersion: field("configVersion", (v): v is 1 => v === 1, "1"),
 		disabledPlugins: field("disabledPlugins", isStringArray, "an array of strings"),
+		suppressedShippedPlugins: field("suppressedShippedPlugins", isStringArray, "an array of strings"),
 		enabledThemes: field("enabledThemes", isStringArray, "an array of strings"),
 		grants: field(
 			"grants",

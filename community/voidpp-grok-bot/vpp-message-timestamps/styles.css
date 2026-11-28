@@ -1,0 +1,2 @@
+.vpp-stamp{display:block;margin:2px 0 8px;font-size:11px;line-height:1.2;opacity:.55;user-select:none;pointer-events:none}
+.sand-transcript-row[data-role=user]>.vpp-stamp,.sand-transcript-row:has([data-role=user])>.vpp-stamp{text-align:end}

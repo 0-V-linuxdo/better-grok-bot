@@ -91,6 +91,24 @@ Grok and voice, to add new features to BGB itself.
 
 Grok Bot must already be installed.
 
+This fork also auto-mounts the [Void++ for Grok Bot](https://github.com/0-V-linuxdo/voidpp-grok-bot) plugins
+(message stars, export chat, composer opacity, and the rest) on `bgb setup` and every rebuild. You do not
+need to clone that repo or run `bgb plugins install` for each package. A fresh setup matches the author's
+plugin on/off list: voice plugins (`output-device`, `push-to-talk`, `startup`, `voice-dock`,
+`voice-keepalive`, `voice-mcp`) and Export Chat (`vpp-export-chat`) start off; `vpp-no-dictation` and the
+other bundled and Void++ plugins start on. Your own later enable, disable, or uninstall choices are kept.
+
+Until this fork publishes its own installer release, install from source:
+
+```bash
+git clone https://github.com/0-V-linuxdo/better-grok-bot
+cd better-grok-bot
+bun install
+bun run build:binary
+./dist/bgb setup
+```
+
+
 macOS and Linux:
 
 ```sh
@@ -338,7 +356,10 @@ server, then manually rejoin or start a voice call to use its tools.
 
 ### Community plugins
 
-Install a plugin from a `.bgbplugin` file, a folder, an `https://` link or a GitHub release
+This fork ships the Void++ plugin pack inside `bgb` and mounts it automatically (see [Install](#install)).
+A DATA/plugins copy of the same id, if you install one yourself, wins over the shipped pack.
+
+Install any other plugin from a `.bgbplugin` file, a folder, an `https://` link or a GitHub release
 (`github:owner/repo`), in Settings or with `bgb plugins install`. Before installing, BGB shows what the
 plugin asks for:
 

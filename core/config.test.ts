@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
-import { ensureConfig, mutateConfig, parseConfig, readConfig } from "./config.ts";
+import { DEFAULT_DISABLED_PLUGINS, ensureConfig, mutateConfig, parseConfig, readConfig } from "./config.ts";
 import { type DataPaths, dataPaths, ensureDataDir } from "./paths.ts";
 
 let paths: DataPaths;
@@ -22,6 +22,8 @@ test("ensureConfig creates defaults with a fresh token once", async () => {
 	expect(created.bridgeToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
 	expect(created.autoUpdate).toBe(true);
 	expect(created.appPath).toBeNull();
+	expect(created.suppressedShippedPlugins).toEqual([]);
+	expect(created.disabledPlugins).toEqual([...DEFAULT_DISABLED_PLUGINS]);
 	expect((await ensureConfig(paths)).bridgeToken).toBe(created.bridgeToken);
 	if (process.platform !== "win32") expect((await stat(paths.config)).mode & 0o777).toBe(0o600);
 });
@@ -46,6 +48,7 @@ test("parseConfig checks every field", () => {
 	expect(() => parseConfig({})).toThrow("bridgeToken is missing");
 	expect(() => parseConfig({ ...base, configVersion: 2 })).toThrow("configVersion");
 	expect(() => parseConfig({ ...base, disabledPlugins: [1] })).toThrow("disabledPlugins");
+	expect(() => parseConfig({ ...base, suppressedShippedPlugins: [1] })).toThrow("suppressedShippedPlugins");
 	expect(() => parseConfig({ ...base, enabledThemes: "x" })).toThrow("enabledThemes");
 	expect(() => parseConfig({ ...base, grants: { a: ["root"] } })).toThrow("grants");
 	expect(() => parseConfig({ ...base, bridgePort: 1.5 })).toThrow("bridgePort");
@@ -54,12 +57,15 @@ test("parseConfig checks every field", () => {
 	expect(() => parseConfig({ ...base, openAtLogin: 1 })).toThrow("openAtLogin");
 	expect(() => parseConfig({ ...base, appPath: 3 })).toThrow("appPath");
 	expect(parseConfig({ ...base, grants: { a: ["keys", "media"] } }).grants).toEqual({ a: ["keys", "media"] });
+	expect(parseConfig(base).disabledPlugins).toEqual([...DEFAULT_DISABLED_PLUGINS]);
+	expect(parseConfig({ ...base, disabledPlugins: [] }).disabledPlugins).toEqual([]);
+	expect(parseConfig({ ...base, disabledPlugins: ["startup"] }).disabledPlugins).toEqual(["startup"]);
 });
 
 test("mutateConfig applies in-place edits and validates the result", async () => {
 	const before = await ensureConfig(paths);
 	const after = await mutateConfig(paths, (config) => {
-		config.disabledPlugins.push("startup");
+		config.disabledPlugins = ["startup"];
 		config.openAtLogin = true;
 	});
 	expect(after.disabledPlugins).toEqual(["startup"]);
