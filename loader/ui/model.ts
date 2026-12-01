@@ -32,6 +32,8 @@ export interface PluginRowModel {
 	fields: { name: string; field: SettingField }[];
 	/** The settings schema this page runs until reload: the manifest's when it has the plugin, else the agent's. */
 	settings: Record<string, SettingField>;
+	/** Last meaningful update time in ms, when known. */
+	updatedAt?: number;
 }
 
 const SOURCE_SUFFIX: Record<PluginSource, string> = { core: "", bundled: "", community: " · community", dev: " · dev" };
@@ -101,6 +103,7 @@ export function buildPluginRows(
 				granted: [...plugin.granted],
 				fields: Object.entries(settings).map(([name, field]) => ({ name, field })),
 				settings: { ...schema },
+				...(plugin.updatedAt !== undefined ? { updatedAt: plugin.updatedAt } : {}),
 			};
 		})
 		.sort((a, b) => Number(a.source !== "bundled") - Number(b.source !== "bundled") || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
@@ -216,10 +219,12 @@ const PLUGIN_ID_TAGS: Readonly<Record<string, readonly PluginTag[]>> = {
 	"bot-instructions": ["chats"],
 	"chat-search": ["chats"],
 	"connect-apps": ["composer"],
+	"experiment-flags": ["developer"],
 	"output-device": ["media"],
 	"push-to-talk": ["media"],
 	"sidebar-collapse": ["navigation"],
 	"sidebar-folders": ["navigation"],
+	"slash-commands": ["composer"],
 	"startup": ["navigation"],
 	"voice-dock": ["media"],
 	"voice-keepalive": ["media"],
@@ -253,10 +258,36 @@ export function isRecentlyUpdated(updatedAt: number | undefined, now = Date.now(
 	return updatedAt !== undefined && now - updatedAt < RECENT_TTL_MS;
 }
 
+/** Same 7-day window as Recent: the "New" badge on a plugin card. */
+export function isNewPlugin(updatedAt: number | undefined, now = Date.now()): boolean {
+	return isRecentlyUpdated(updatedAt, now);
+}
+
 export function pluginMatchesCategory(id: string, category: PluginCategory, updatedAt?: number): boolean {
 	if (category === "all" || category === "favorites") return true;
 	if (category === "recent") return isRecentlyUpdated(updatedAt);
 	return pluginTags(id).includes(category);
+}
+
+/** Favorites / Recent / All / tag filter, then pin-first except Recent which stays newest-first. */
+export function applyPluginCategory(
+	plugins: readonly PluginRowModel[],
+	category: PluginCategory,
+	starred: readonly string[],
+	pinned: readonly string[],
+): PluginRowModel[] {
+	let visible = [...plugins];
+	if (category === "favorites") visible = visible.filter((plugin) => starred.includes(plugin.id));
+	else if (category !== "all") visible = visible.filter((plugin) => pluginMatchesCategory(plugin.id, category, plugin.updatedAt));
+	if (category === "recent") {
+		visible.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+		return visible;
+	}
+	const pinnedVisible = pinned
+		.map((id) => visible.find((plugin) => plugin.id === id))
+		.filter((plugin): plugin is PluginRowModel => plugin !== undefined);
+	const rest = visible.filter((plugin) => !pinned.includes(plugin.id));
+	return [...pinnedVisible, ...rest];
 }
 
 export function visibleCategoryTabs(pluginIds: readonly string[]): { id: PluginCategory; label: string }[] {

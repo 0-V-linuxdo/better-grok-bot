@@ -145,6 +145,9 @@ function checkCommonFields(value: Record<string, unknown>, problems: Problems): 
 	checkOptionalString(value.license, "license", problems);
 	checkOptionalString(value.homepage, "homepage", problems);
 	if (value.platforms !== undefined) checkSubset(value.platforms, PLATFORMS, "platforms", problems);
+	if (value.updatedAt !== undefined && (typeof value.updatedAt !== "number" || !Number.isFinite(value.updatedAt))) {
+		problems.push("updatedAt must be a finite number");
+	}
 }
 
 function checkSerializedRegExp(value: unknown, label: string, expandIdentifiers: boolean, problems: Problems): void {

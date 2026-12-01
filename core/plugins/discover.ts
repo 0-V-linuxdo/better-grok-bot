@@ -4,7 +4,8 @@ import type { CoreContext } from "../context.ts";
 import { errorMessage } from "../errors.ts";
 import { BUNDLED_PLUGINS } from "./bundled.ts";
 import { type PackageContents, listCommunityPlugins } from "./community.ts";
-import { listShippedPlugins } from "./shipped.ts";
+import { embeddedPluginUpdatedAt, listShippedPlugins, shippedSiblingCandidates } from "./shipped.ts";
+import { bundledPluginSourceDir, communityPluginSourceDir, resolvePluginUpdatedAt } from "./updated-at.ts";
 import { CORE_HOOKS } from "./core.ts";
 import { loadDevPlugins } from "./dev.ts";
 import type { LoadedPlugin } from "./types.ts";
@@ -48,6 +49,10 @@ function fromDefinition(
 					: enabled
 						? undefined
 						: "disabled",
+		updatedAt: resolvePluginUpdatedAt({
+			explicit: definition.updatedAt,
+			sourceDir: bundledPluginSourceDir(definition.id),
+		}),
 	};
 }
 
@@ -58,11 +63,13 @@ function fromPackage(
 	errors: string[],
 	config: Config,
 	platform: Platform,
+	stamp?: { sourceDir?: string; installedAt?: string },
 ): LoadedPlugin {
 	const enabled = !config.disabledPlugins.includes(id);
 	const pkg = errors.length === 0 ? contents?.pkg : undefined;
 	const declared: readonly Permission[] = pkg?.permissions ?? [];
 	const granted = (config.grants[id] ?? []).filter((permission) => declared.includes(permission));
+	const siblings = shippedSiblingCandidates();
 	return {
 		id,
 		source,
@@ -81,6 +88,12 @@ function fromPackage(
 					: enabled
 						? undefined
 						: "disabled",
+		updatedAt: resolvePluginUpdatedAt({
+			explicit: pkg?.updatedAt,
+			sourceDir: stamp?.sourceDir ?? communityPluginSourceDir(id, siblings),
+			bakedUpdatedAt: source === "community" ? embeddedPluginUpdatedAt(id) : undefined,
+			installedAt: stamp?.installedAt,
+		}),
 	};
 }
 
@@ -123,7 +136,11 @@ export async function discoverPlugins(ctx: CoreContext, config: Config, platform
 			continue;
 		}
 		const errors = reserved.has(shipped.id) ? [`id "${shipped.id}" is reserved`, ...shipped.errors] : shipped.errors;
-		plugins.push(fromPackage(shipped.id, "community", shipped.contents, errors, config, platform));
+		plugins.push(
+			fromPackage(shipped.id, "community", shipped.contents, errors, config, platform, {
+				sourceDir: communityPluginSourceDir(shipped.id, shippedSiblingCandidates()),
+			}),
+		);
 	}
 	for (const item of community) {
 		const devPlugin = dev.find((plugin) => plugin.contents !== undefined && plugin.id === item.id);
@@ -132,11 +149,20 @@ export async function discoverPlugins(ctx: CoreContext, config: Config, platform
 			continue;
 		}
 		const errors = reserved.has(item.id) ? [`id "${item.id}" is reserved`, ...item.errors] : item.errors;
-		plugins.push(fromPackage(item.id, "community", item.contents, errors, config, platform));
+		plugins.push(
+			fromPackage(item.id, "community", item.contents, errors, config, platform, {
+				sourceDir: communityPluginSourceDir(item.id, shippedSiblingCandidates()),
+				installedAt: item.source?.installedAt,
+			}),
+		);
 	}
 	for (const plugin of [...dev].sort((a, b) => compareNames(a.id, b.id))) {
 		const errors = reserved.has(plugin.id) ? [`id "${plugin.id}" is reserved`, ...plugin.errors] : plugin.errors;
-		plugins.push(fromPackage(plugin.id, "dev", plugin.contents, errors, config, platform));
+		plugins.push(
+			fromPackage(plugin.id, "dev", plugin.contents, errors, config, platform, {
+				sourceDir: plugin.sourceDir,
+			}),
+		);
 	}
 	return { plugins, warnings };
 }

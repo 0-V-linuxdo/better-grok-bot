@@ -36,6 +36,8 @@ test("buildPluginPackage builds the scaffold into a valid package that installs"
 	await newPlugin(t.ctx, "hello-world", dir);
 	const built = await buildPluginPackage(t.ctx, dir);
 	expect(built.json).toMatchObject({ format: 1, id: "hello-world", name: "Hello World", version: "0.1.0", runtime: "runtime.js", styles: null });
+	expect(typeof built.json.updatedAt).toBe("number");
+	expect(Number.isFinite(built.json.updatedAt)).toBe(true);
 	expect(built.runtimeJs).toContain('define("hello-world"');
 	expect(built.runtimeJs).toContain("sourceMappingURL=data:");
 	expect(await readdir(path.join(t.ctx.paths.cache, "author"))).toEqual([]);

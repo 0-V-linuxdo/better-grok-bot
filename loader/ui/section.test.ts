@@ -233,9 +233,14 @@ describe("settings section", () => {
 		expect(second.some((element) => element.type === "Button" && element.props.children === "Close")).toBe(false);
 		expect(second.some((element) => element.type === "button" && element.props["aria-label"] === "Close")).toBe(true);
 		expect(second.some((element) => element.type === "button" && element.props.children === "Reset")).toBe(true);
-		expect(second.some((element) => typeof element.props?.className === "string" && element.props.className.includes("uspp-muted"))).toBe(true);
-		const authors = second.find((element) => typeof element.props?.className === "string" && element.props.className.includes("uspp-muted"));
-		expect(authors?.props.children).toEqual(["Authors: ", "Unravl"]);
+		expect(
+			second.some((element) => {
+				const children = element.props?.children;
+				if (children === "Authors: ") return true;
+				if (Array.isArray(children) && children[0] === "Authors: ") return true;
+				return false;
+			}),
+		).toBe(false);
 		expect(second.filter((element) => typeof element.type === "function").map((element) => element.key)).toEqual(["setting:push-to-talk:key"]);
 	});
 

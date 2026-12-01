@@ -38,6 +38,8 @@ export interface PluginDefinition {
 	name: string;
 	description: string;
 	version: string;
+	/** Last meaningful update time in ms, when known. */
+	updatedAt?: number;
 	authors?: string[];
 	license?: string;
 	homepage?: string;
@@ -69,6 +71,8 @@ export interface PluginPackageJson {
 	name: string;
 	description: string;
 	version: string;
+	/** Last meaningful update time in ms, when stamped at pack build. */
+	updatedAt?: number;
 	authors: string[];
 	license?: string;
 	homepage?: string;

@@ -20,4 +20,6 @@ export interface LoadedPlugin {
 	errors: string[];
 	/** Pre-build verdicts: invalid, disabled, unsupported-platform. */
 	state: PluginState | undefined;
+	/** Last meaningful update time in ms, when known. */
+	updatedAt?: number;
 }

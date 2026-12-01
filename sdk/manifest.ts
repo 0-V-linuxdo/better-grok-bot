@@ -27,6 +27,8 @@ export interface PluginStatus {
 	granted: Permission[];
 	settings: Record<string, SettingField>;
 	hasRuntime: boolean;
+	/** Last meaningful update time in ms; omitted on older manifests. */
+	updatedAt?: number;
 }
 
 export interface ThemeInfo {

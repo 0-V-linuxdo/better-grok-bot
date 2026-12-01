@@ -26,13 +26,13 @@ import {
 } from "./cards.ts";
 import { BGB_PLUGINS_TAB, BGB_SETTINGS_TAB, BGB_THEMES_TAB } from "./shell.ts";
 import {
+	applyPluginCategory,
 	buildPluginRows,
 	buildThemeRows,
 	consentConfirmMessage,
 	emptyCategoryHint,
 	INPUT_STYLE,
 	installConfirmMessage,
-	pluginMatchesCategory,
 	showReloadButton,
 	statusDescription,
 	visibleCategoryTabs,
@@ -80,6 +80,7 @@ export interface SectionProps {
 
 /** Custom settings components previously injected into Settings → General → System. */
 const EXTRA_SETTINGS: Record<string, string> = {
+	"experiment-flags": "FlagsPanel",
 	"output-device": "SpeakerRow",
 	"push-to-talk": "SettingsRows",
 	"startup": "SettingsRows",
@@ -412,14 +413,7 @@ export function createBgbSection(React: ReactLike, deps: SectionDeps): (props: S
 		React.useEffect(() => {
 			if (!categoryTabIds.split(",").includes(cat)) setCat("all");
 		}, [cat, categoryTabIds]);
-		let visible = filterPlugins(plugins, query, filter);
-		if (cat === "favorites") visible = visible.filter((plugin) => starred.includes(plugin.id));
-		else if (cat !== "all") visible = visible.filter((plugin) => pluginMatchesCategory(plugin.id, cat));
-		if (cat !== "recent") {
-			const pinnedVisible = pinned.map((id) => visible.find((plugin) => plugin.id === id)).filter((plugin): plugin is PluginRowModel => plugin !== undefined);
-			const rest = visible.filter((plugin) => !pinned.includes(plugin.id));
-			visible = [...pinnedVisible, ...rest];
-		}
+		const visible = applyPluginCategory(filterPlugins(plugins, query, filter), cat, starred, pinned);
 		const pluginPane = h(
 			"div",
 			{ className: "uspp-page", "data-uspp-page": "plugins" },

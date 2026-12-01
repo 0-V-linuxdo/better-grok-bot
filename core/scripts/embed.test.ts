@@ -33,7 +33,7 @@ async function generated(): Promise<string> {
 test("writes every export with the SDK sources and the SDK bundled as ESM", async () => {
 	const result = await runEmbed({ root, allowMissing: true, dev: false });
 	const text = await generated();
-	for (const name of ["LOADER_JS", "BUNDLED_RUNTIMES", "BUNDLED_STYLES", "SHIPPED_PLUGINS", "SDK_SOURCES", "SDK_SHIM_SOURCE", "EMBED_HASH"]) {
+	for (const name of ["LOADER_JS", "BUNDLED_RUNTIMES", "BUNDLED_STYLES", "BUNDLED_UPDATED_AT", "SHIPPED_PLUGINS", "SDK_SOURCES", "SDK_SHIM_SOURCE", "EMBED_HASH"]) {
 		expect(text).toContain(`export const ${name}`);
 	}
 	expect(text).toContain(`export const EMBED_HASH: string = "${result.embedHash}";`);

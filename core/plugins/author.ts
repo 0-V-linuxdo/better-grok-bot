@@ -13,7 +13,9 @@ import type { CoreContext } from "../context.ts";
 import { BgbError, errorMessage } from "../errors.ts";
 import { SDK_SHIM_SOURCE, SDK_SOURCES } from "../generated/embedded.ts";
 import { BUNDLED_PLUGINS } from "./bundled.ts";
+import { shippedSiblingCandidates } from "./shipped.ts";
 import { writeZip } from "./package.ts";
+import { resolvePluginUpdatedAt, sourceDirForPackage } from "./updated-at.ts";
 import { validateDefinition, validatePackageJson } from "./validate.ts";
 
 /** A built community plugin package, ready to zip (`writePackage`) or install. */
@@ -138,6 +140,11 @@ export async function buildPluginPackage(ctx: CoreContext, dir: string): Promise
 		runtime: runtimeJs === undefined ? null : "runtime.js",
 		styles: stylesCss === undefined ? null : "styles.css",
 	};
+	const updatedAt = resolvePluginUpdatedAt({
+		explicit: def.updatedAt,
+		sourceDir: sourceDirForPackage(def.id, root, shippedSiblingCandidates()),
+	});
+	if (updatedAt !== undefined) json.updatedAt = updatedAt;
 	validatePackageJson(json, {
 		runtimeBytes: runtimeJs === undefined ? undefined : Buffer.byteLength(runtimeJs),
 		stylesBytes: stylesCss === undefined ? undefined : Buffer.byteLength(stylesCss),

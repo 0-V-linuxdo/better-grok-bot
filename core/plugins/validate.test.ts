@@ -133,3 +133,25 @@ test("validateDefinition accepts the core hooks and reports bad definitions", ()
 		'patch "f": file must be a RegExp; patch "f": replace must be a string or a function',
 	);
 });
+
+test("updatedAt is optional and must be a finite number when present", async () => {
+	expect((await validatePackage(pkg(), dir)).updatedAt).toBeUndefined();
+	expect((await validatePackage(pkg({ updatedAt: 1_700_000_000_000 }), dir)).updatedAt).toBe(1_700_000_000_000);
+	expect(await problem({ updatedAt: "now" })).toContain("updatedAt must be a finite number");
+	expect(await problem({ updatedAt: Number.NaN })).toContain("updatedAt must be a finite number");
+	expect(validateDefinition(definePlugin({
+		id: "good-plugin",
+		name: "Good",
+		description: "",
+		version: "1.0.0",
+		apiVersion: 1,
+	})).updatedAt).toBeUndefined();
+	expect(validateDefinition(definePlugin({
+		id: "good-plugin",
+		name: "Good",
+		description: "",
+		version: "1.0.0",
+		apiVersion: 1,
+		updatedAt: 42,
+	})).updatedAt).toBe(42);
+});

@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { pluginStatus } from "../test/fakes.ts";
 import {
+	applyPluginCategory,
 	buildPluginRows,
 	buildThemeRows,
 	emptyCategoryHint,
 	installConfirmMessage,
+	isNewPlugin,
 	isRecentlyUpdated,
 	pluginMatchesCategory,
 	pluginTags,
@@ -151,6 +153,7 @@ describe("theme rows and confirmations", () => {
 
 test("plugin category tabs follow Void++: always Favorites/Recent/All, tags only when a plugin has them", () => {
 	expect(pluginTags("push-to-talk")).toEqual(["media"]);
+	expect(pluginTags("experiment-flags")).toEqual(["developer"]);
 	expect(pluginTags("vpp-no-share-link")).toEqual(["declutter", "privacy"]);
 	expect(pluginTags("vpp-message-stars")).toEqual(["messages"]);
 	expect(pluginTags("vpp-custom-sidebar-identity")).toEqual(["appearance"]);
@@ -180,3 +183,34 @@ test("plugin category tabs follow Void++: always Favorites/Recent/All, tags only
 	expect(emptyCategoryHint("foo", "media")).toBe("No plugins match your search.");
 });
 
+
+test("pluginMatchesCategory Recent uses updatedAt, and applyPluginCategory sorts newest first without pinning", () => {
+	const now = Date.now();
+	expect(pluginMatchesCategory("weekly-usage", "recent")).toBe(false);
+	expect(pluginMatchesCategory("weekly-usage", "recent", undefined)).toBe(false);
+	expect(pluginMatchesCategory("weekly-usage", "recent", now - 60_000)).toBe(true);
+	expect(pluginMatchesCategory("weekly-usage", "recent", now - 8 * 24 * 60 * 60 * 1000)).toBe(false);
+	expect(isNewPlugin(now - 60_000, now)).toBe(true);
+	expect(isNewPlugin(undefined, now)).toBe(false);
+
+	const rows = buildPluginRows(
+		[
+			pluginStatus({ id: "older", name: "Older", updatedAt: now - 3_000 }),
+			pluginStatus({ id: "newer", name: "Newer", updatedAt: now - 1_000 }),
+			pluginStatus({ id: "stale", name: "Stale", updatedAt: now - 8 * 24 * 60 * 60 * 1000 }),
+			pluginStatus({ id: "fresh", name: "Fresh", updatedAt: now - 2_000 }),
+		],
+		[],
+		[],
+	);
+	expect(rows.find((row) => row.id === "newer")?.updatedAt).toBe(now - 1_000);
+
+	const recent = applyPluginCategory(rows, "recent", [], ["newer"]);
+	expect(recent.map((row) => row.id)).toEqual(["newer", "fresh", "older"]);
+
+	const allPinned = applyPluginCategory(rows, "all", [], ["stale"]);
+	expect(allPinned.map((row) => row.id)[0]).toBe("stale");
+
+	const favorites = applyPluginCategory(rows, "favorites", ["fresh", "stale"], []);
+	expect(favorites.map((row) => row.id).sort()).toEqual(["fresh", "stale"]);
+});

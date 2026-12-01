@@ -73,6 +73,7 @@ export async function readCurrentManifest(ctx: CoreContext): Promise<BuildManife
 function initialStatus(plugin: LoadedPlugin): PluginStatus {
 	const def = plugin.definition;
 	const pkg = plugin.pkg;
+	const updatedAt = plugin.updatedAt ?? def?.updatedAt ?? pkg?.updatedAt;
 	return {
 		id: plugin.id,
 		name: def?.name ?? pkg?.name ?? plugin.id,
@@ -87,6 +88,7 @@ function initialStatus(plugin: LoadedPlugin): PluginStatus {
 		granted: [...plugin.granted],
 		settings: def?.settings ?? pkg?.settings ?? {},
 		hasRuntime: plugin.runtimeJs !== undefined,
+		...(updatedAt !== undefined ? { updatedAt } : {}),
 	};
 }
 

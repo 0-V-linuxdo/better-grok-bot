@@ -6,7 +6,7 @@ import { errorMessage } from "../errors.ts";
 import { SHIPPED_PLUGINS, type ShippedPluginPack } from "../generated/embedded.ts";
 import { type CommunityPlugin, type PackageContents, readPackageContents } from "./community.ts";
 import { compareNames } from "./package.ts";
-import { validatePackageJson } from "./validate.ts";
+import { isRecord, validatePackageJson } from "./validate.ts";
 
 /** Directory name of the Void++ plugin checkout when it sits next to this repo or `dist/bgb`. */
 export const SHIPPED_SIBLING_DIRNAME = "voidpp-grok-bot";
@@ -49,6 +49,19 @@ export function packageFromEmbedded(id: string, pack: ShippedPluginPack): Packag
 		runtimeJs: pack.runtimeJs === null ? undefined : pack.runtimeJs,
 		stylesCss: pack.stylesCss === null ? undefined : pack.stylesCss,
 	};
+}
+
+/** `updatedAt` already stamped into an embedded shipped pack, if any. */
+export function embeddedPluginUpdatedAt(id: string, embedded: Record<string, ShippedPluginPack> = SHIPPED_PLUGINS): number | undefined {
+	const pack = embedded[id];
+	if (pack === undefined) return undefined;
+	try {
+		const parsed: unknown = JSON.parse(pack.pluginJson);
+		if (isRecord(parsed) && typeof parsed.updatedAt === "number" && Number.isFinite(parsed.updatedAt)) return parsed.updatedAt;
+	} catch {
+		return undefined;
+	}
+	return undefined;
 }
 
 /**

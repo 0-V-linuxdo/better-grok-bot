@@ -40,7 +40,8 @@ function isPluginStatus(value: unknown): value is PluginStatus {
 		isStringArray(value.granted) &&
 		isRecord(value.settings) &&
 		Object.values(value.settings).every((field) => isRecord(field) && typeof field.type === "string") &&
-		typeof value.hasRuntime === "boolean"
+		typeof value.hasRuntime === "boolean" &&
+		(value.updatedAt === undefined || (typeof value.updatedAt === "number" && Number.isFinite(value.updatedAt)))
 	);
 }
 

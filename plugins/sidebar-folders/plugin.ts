@@ -1,7 +1,8 @@
 import { definePlugin } from "@better-grok-bot/sdk";
 
 const ENTRY_CHUNK = /^assets\/index\.eager-app-[\w-]+\.js$/;
-const APP_CHUNK = /^assets\/index\.eager-app-[\w-]+\.js$/;
+/** 1.3.0: sections store + English labels live in eager-app; 1.4.0 moved them to eager-platform. Not chunk-agents-* (those also copy the label catalog). */
+const APP_CHUNK = /^assets\/index\.eager-(?:app|platform)-[\w-]+\.js$/;
 
 /**
  * Folders in the sidebar, built on the app's own sidebar sections (create, rename, delete, drag bots in and out).

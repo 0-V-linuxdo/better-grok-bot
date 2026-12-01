@@ -21,9 +21,10 @@ export default definePlugin({
 		{
 			// Match the root's command object, not the palette's matching props destructuring.
 			// 1.0.1 inserts chatColumn between isChatSurfaceVisible and isCommandPaletteOpen.
+			// 1.4.0: isAnysphereUser is `.isRawAnysphereUser`; isChatSurfaceVisible may be an arrow.
 			id: "native-open-command",
 			file: ENTRY_CHUNK,
-			find: /(\{currentAgent:\i,currentAgentId:\i,isAnysphereUser:\i\.isAnysphereUser,isDevBuild:\i,isChatSurfaceVisible:\i,chatColumn:\i,isCommandPaletteOpen:\i,openCommandPalette:\i,closeCommandPalette:\i,toggleCommandPalette:\i,)openFindInChat:(\i),isTeamAgentsEnabled:/,
+			find: /(\{currentAgent:\i,currentAgentId:\i,isAnysphereUser:\i\.\i,isDevBuild:\i,isChatSurfaceVisible:(?:\i|\(\)=>[^,]+),chatColumn:\i,isCommandPaletteOpen:\i,openCommandPalette:\i,closeCommandPalette:\i,toggleCommandPalette:\i,)openFindInChat:(\i),isTeamAgentsEnabled:/,
 			replace: '$1openFindInChat:(globalThis.BetterGrokBot?.call("chat-search","captureOpen",$2)??$2),isTeamAgentsEnabled:',
 			expect: 1,
 		},

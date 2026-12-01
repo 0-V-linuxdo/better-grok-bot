@@ -13,7 +13,7 @@
  */
 import type { UiPrimitives } from "../../sdk/index.ts";
 import type { H } from "./h.ts";
-import type { PluginRowModel } from "./model.ts";
+import { isNewPlugin, type PluginRowModel } from "./model.ts";
 
 export const CARDS_STYLE_ID = "core:settings-cards";
 
@@ -182,7 +182,13 @@ export const CARDS_CSS = `
 }
 .uspp-card-separator { height: 1px; background: var(--uspp-border-l1); flex-shrink: 0; }
 .uspp-card-footer { display: flex; align-items: center; padding: 6px 12px; gap: 6px; min-width: 0; }
-.uspp-card-authors { color: var(--uspp-fg-tertiary); font-size: 11.2px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uspp-card-authors { color: var(--uspp-fg-tertiary); font-size: 11.2px; min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uspp-card-footer .uspp-badge,
+.uspp-card-footer .uspp-icon-badge { margin-left: auto; flex-shrink: 0; }
+.uspp-card-footer .uspp-badge + .uspp-badge,
+.uspp-card-footer .uspp-icon-badge + .uspp-badge,
+.uspp-card-footer .uspp-badge + .uspp-icon-badge,
+.uspp-card-footer .uspp-icon-badge + .uspp-icon-badge { margin-left: 0; }
 .uspp-icon-badge {
 	display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
 	width: 24px; height: 24px; border-radius: 8px; color: var(--uspp-fg-primary);
@@ -263,11 +269,12 @@ dialog.uspp-modal {
 	font-size: 14px;
 }
 dialog.uspp-modal::backdrop { background: rgb(0 0 0 / 0.5); }
-.uspp-modal-header { padding: 20px 56px 8px 24px; }
+.uspp-modal-header { flex: 0 0 auto; padding: 20px 56px 8px 24px; }
 .uspp-modal-title { font-size: 18px; font-weight: 600; margin: 0; }
 .uspp-modal-subtitle { color: var(--uspp-fg-secondary); margin-top: 4px; }
-.uspp-modal-body { padding: 8px 24px 16px; overflow-y: auto; }
-.uspp-modal-footer { padding: 12px 24px 20px; display: flex; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--uspp-border-l1); }
+.uspp-modal-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: 0; }
+.uspp-modal-body-inner { padding: 8px 24px 16px; }
+.uspp-modal-footer { flex: 0 0 auto; padding: 12px 24px 20px; display: flex; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--uspp-border-l1); }
 .uspp-modal-close { position: absolute; top: 14px; right: 14px; }
 `;
 
@@ -304,7 +311,7 @@ export function injectCardsCss(doc: Document | undefined): void {
 
 export function pluginAuthorsLine(plugin: PluginRowModel, fallback = ""): string {
 	if (plugin.authors.length > 0) return plugin.authors.join(", ");
-	if (plugin.source === "bundled" || plugin.source === "core") return "Unravl";
+	if (plugin.source === "bundled" || plugin.source === "core") return "0_V";
 	return fallback;
 }
 
@@ -469,31 +476,32 @@ export function bindTabRowScrollRef(el: HTMLElement | null): void {
 	attachTabRowScroll(el);
 }
 
+/** Overlay 6px thumb matching official Settings `ui-scroll-area` (gutter 0, native bar hidden). */
+export function wrapOverlayScroll(h: H, child: unknown, className = "bgb-ui-scroll-area"): unknown {
+	return h(
+		"div",
+		{ className, ref: bindOverlayScrollbarRef },
+		h("div", { className: "bgb-ui-scroll-area__viewport", "data-native-scrollbar": "none" }, child),
+		h(
+			"div",
+			{
+				className: "bgb-ui-scroll-area__scrollbar",
+				"data-orientation": "vertical",
+				"data-scrollable": "false",
+				role: "presentation",
+				"aria-hidden": "true",
+			},
+			h("div", { className: "bgb-ui-scroll-area__thumb", "data-orientation": "vertical" }),
+		),
+	);
+}
+
 export function wrapSettingsPane(h: H, child: unknown, sticky?: unknown): unknown {
 	return h(
 		"div",
 		{ className: "bgb-settings-scroll", "data-bgb-plugins": "" },
 		sticky !== undefined && h("div", { className: "uspp-sticky" }, sticky),
-		h(
-			"div",
-			{ className: "bgb-ui-scroll-area", ref: bindOverlayScrollbarRef },
-			h(
-				"div",
-				{ className: "bgb-ui-scroll-area__viewport", "data-native-scrollbar": "none" },
-				h("div", { className: "bgb-settings-pane" }, child),
-			),
-			h(
-				"div",
-				{
-					className: "bgb-ui-scroll-area__scrollbar",
-					"data-orientation": "vertical",
-					"data-scrollable": "false",
-					role: "presentation",
-					"aria-hidden": "true",
-				},
-				h("div", { className: "bgb-ui-scroll-area__thumb", "data-orientation": "vertical" }),
-			),
-		),
+		wrapOverlayScroll(h, h("div", { className: "bgb-settings-pane" }, child)),
 	);
 }
 
@@ -731,7 +739,6 @@ export function renderPluginCard(h: H, plugin: PluginRowModel, handlers: PluginC
 					{ className: "uspp-card-title" },
 					h("span", { className: "uspp-icon-badge" }, strokeIcon(h, pluginIcon(plugin.id), 14)),
 					h("span", { className: "uspp-card-name" }, plugin.name),
-					failed && h("span", { className: "uspp-icon-badge uspp-warn" }, strokeIcon(h, WARN_PATHS, 14)),
 				),
 				h(
 					"div",
@@ -768,7 +775,13 @@ export function renderPluginCard(h: H, plugin: PluginRowModel, handlers: PluginC
 			h("div", { className: "uspp-card-desc" }, plugin.description),
 		),
 		h("div", { className: "uspp-card-separator", "aria-hidden": true }),
-		h("div", { className: "uspp-card-footer" }, h("div", { className: "uspp-card-authors" }, authors === "" ? "\u00A0" : authors)),
+		h(
+			"div",
+			{ className: "uspp-card-footer" },
+			h("div", { className: "uspp-card-authors" }, authors === "" ? "\u00A0" : authors),
+			failed && h("span", { className: "uspp-icon-badge uspp-warn" }, strokeIcon(h, WARN_PATHS, 14)),
+			isNewPlugin(plugin.updatedAt) && h("span", { className: "uspp-badge" }, "New"),
+		),
 	);
 }
 
@@ -824,12 +837,18 @@ export function renderPluginModal(h: H, plugin: PluginRowModel, handlers: Plugin
 		h(
 			"div",
 			{ className: "uspp-modal-body" },
-			h("div", { className: "uspp-muted uspp-small", style: { marginBottom: 8 } }, "Authors: ", pluginAuthorsLine(plugin, "Unknown")),
-			...handlers.fields,
-			handlers.extra,
-			handlers.fields.length === 0 && (handlers.extra == null || handlers.extra === false)
-				? h("div", { className: "uspp-empty" }, plugin.enabled ? "No configurable settings." : "Enable this plugin to configure it.")
-				: false,
+			wrapOverlayScroll(
+				h,
+				h(
+					"div",
+					{ className: "uspp-modal-body-inner" },
+					...handlers.fields,
+					handlers.extra,
+					handlers.fields.length === 0 && (handlers.extra == null || handlers.extra === false)
+						? h("div", { className: "uspp-empty" }, plugin.enabled ? "No configurable settings." : "Enable this plugin to configure it.")
+						: false,
+				),
+			),
 		),
 		(handlers.fields.length > 0 || plugin.community) &&
 			h(

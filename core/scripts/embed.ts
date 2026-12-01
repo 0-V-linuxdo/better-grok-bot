@@ -13,7 +13,8 @@ import { existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import * as path from "node:path";
 import { parseArgs } from "node:util";
-import { validatePackageJson } from "../plugins/validate.ts";
+import { isRecord, validatePackageJson } from "../plugins/validate.ts";
+import { bundledPluginSourceDir, communityPluginSourceDir, resolvePluginUpdatedAt } from "../plugins/updated-at.ts";
 
 export interface EmbedOptions {
 	/** Checkout root (contains `sdk/`, `core/`, `loader/`, `plugins/`). */
@@ -72,6 +73,18 @@ function sortedRecord(entries: [string, string][]): Record<string, string> {
 	return Object.fromEntries(entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
 }
 
+
+function stampShippedUpdatedAt(parsed: unknown, id: string, root: string): unknown {
+	if (!isRecord(parsed)) return parsed;
+	if (typeof parsed.updatedAt === "number" && Number.isFinite(parsed.updatedAt)) return parsed;
+	const sibling = path.join(root, "..", "voidpp-grok-bot");
+	const updatedAt = resolvePluginUpdatedAt({
+		sourceDir: communityPluginSourceDir(id, [sibling]),
+	});
+	if (updatedAt === undefined) return parsed;
+	return { ...parsed, updatedAt };
+}
+
 export async function runEmbed(opts: EmbedOptions): Promise<EmbedResult> {
 	const root = path.resolve(opts.root);
 	const warnings: string[] = [];
@@ -87,6 +100,7 @@ export async function runEmbed(opts: EmbedOptions): Promise<EmbedResult> {
 
 	const runtimes: [string, string][] = [];
 	const styles: [string, string][] = [];
+	const bundledUpdatedAt: [string, number][] = [];
 	const pluginsDir = path.join(root, "plugins");
 	if (existsSync(pluginsDir)) {
 		for (const id of (await readdir(pluginsDir, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name).sort()) {
@@ -97,6 +111,8 @@ export async function runEmbed(opts: EmbedOptions): Promise<EmbedResult> {
 			else missing(`plugins/${id}/runtime.ts is missing; no runtime embedded for ${id}`);
 			const css = path.join(dir, "styles.css");
 			if (existsSync(css)) styles.push([id, await readFile(css, "utf8")]);
+			const updatedAt = resolvePluginUpdatedAt({ sourceDir: bundledPluginSourceDir(id, [root]) ?? dir });
+			if (updatedAt !== undefined) bundledUpdatedAt.push([id, updatedAt]);
 		}
 	} else {
 		missing("plugins/ is missing; no bundled plugin runtimes embedded");
@@ -120,18 +136,20 @@ export async function runEmbed(opts: EmbedOptions): Promise<EmbedResult> {
 			const stylesCss = existsSync(stylesPath) ? await readFile(stylesPath, "utf8") : null;
 			try {
 				const parsed = JSON.parse(pluginJson) as unknown;
-				const pkg = validatePackageJson(parsed, {
+				const stamped = stampShippedUpdatedAt(parsed, id, root);
+				const pkg = validatePackageJson(stamped, {
 					runtimeBytes: runtimeJs === null ? undefined : new TextEncoder().encode(runtimeJs).byteLength,
 					stylesBytes: stylesCss === null ? undefined : new TextEncoder().encode(stylesCss).byteLength,
 				});
 				if (pkg.id !== id) throw new Error(`plugin.json id "${pkg.id}" does not match its directory name "${id}"`);
+				shippedPacks.push([id, { pluginJson: `${JSON.stringify(stamped, null, "	")}
+`, runtimeJs, stylesCss }]);
 			} catch (error) {
 				const message = `community/voidpp-grok-bot/${id}: ${error instanceof Error ? error.message : String(error)}`;
 				if (!opts.allowMissing) throw new Error(message);
 				warnings.push(message);
 				continue;
 			}
-			shippedPacks.push([id, { pluginJson, runtimeJs, stylesCss }]);
 		}
 	}
 
@@ -148,6 +166,7 @@ export async function runEmbed(opts: EmbedOptions): Promise<EmbedResult> {
 		BUNDLED_RUNTIMES: sortedRecord(runtimes),
 		BUNDLED_STYLES: sortedRecord(styles),
 		SHIPPED_PLUGINS: Object.fromEntries(shippedPacks.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
+		BUNDLED_UPDATED_AT: Object.fromEntries(bundledUpdatedAt.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))),
 		SDK_SOURCES: sortedRecord(sdkSources),
 		SDK_SHIM_SOURCE: sdkShim,
 	};
@@ -186,6 +205,7 @@ export async function runEmbed(opts: EmbedOptions): Promise<EmbedResult> {
 			`export const LOADER_JS: string = ${JSON.stringify(generated.LOADER_JS)};`,
 			`export const BUNDLED_RUNTIMES: Record<string, string> = ${JSON.stringify(generated.BUNDLED_RUNTIMES)};`,
 			`export const BUNDLED_STYLES: Record<string, string> = ${JSON.stringify(generated.BUNDLED_STYLES)};`,
+			`export const BUNDLED_UPDATED_AT: Record<string, number> = ${JSON.stringify(generated.BUNDLED_UPDATED_AT)};`,
 			`export const SHIPPED_PLUGINS: Record<string, ShippedPluginPack> = ${JSON.stringify(generated.SHIPPED_PLUGINS)};`,
 			`export const SDK_SOURCES: Record<string, string> = ${JSON.stringify(generated.SDK_SOURCES)};`,
 			`export const SDK_SHIM_SOURCE: string = ${JSON.stringify(generated.SDK_SHIM_SOURCE)};`,
